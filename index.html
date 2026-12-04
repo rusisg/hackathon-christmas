@@ -14,6 +14,7 @@
         box-sizing: border-box;
         margin: 0;
         padding: 0;
+        border-radius: 0;
         user-select: none;
         -webkit-user-select: none;
       }
@@ -23,9 +24,8 @@
         width: 100%;
         height: 100%;
         overflow: hidden;
-        background-color: #1e1b2e;
-        font-family: 'Trebuchet MS', 'Avenir Next Rounded', 'Arial Rounded MT Bold',
-          system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        background-color: #192138;
+        font-family: 'Press Start 2P', monospace;
       }
 
       #app {
@@ -44,9 +44,11 @@
         display: block;
         width: 100%;
         height: 100%;
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
       }
 
-      /* Figma-friendly HTML/CSS UI Overlay */
+      /* Classic Vampire Survivors 16-bit Pixel HUD Overlay */
       #ui-overlay {
         position: absolute;
         inset: 0;
@@ -54,156 +56,249 @@
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        padding: 16px 20px;
         z-index: 10;
+        font-family: 'Press Start 2P', monospace;
+        color: #eaf6ff;
       }
 
-      .hud-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        flex-wrap: wrap;
+      /* 1. Full-Width Top XP Bar */
+      .xp-bar-wrap {
+        position: relative;
+        width: 100%;
+        height: 18px;
+        background: #0e1324;
+        border-bottom: 2px solid #0b0f1e;
+        box-shadow: 0 2px 0 #0b0f1e;
       }
 
-      .toybox-badge {
+      .xp-bar-fill {
+        height: 100%;
+        width: 0%;
+        background: #38e8ff;
+        border-top: 2px solid #a8f5ff;
+        transition: width 0.12s steps(12);
+      }
+
+      .xp-level-badge {
+        position: absolute;
+        top: 1px;
+        right: 10px;
+        height: 14px;
         display: inline-flex;
         align-items: center;
-        gap: 10px;
-        background: #ffffff;
-        color: #1e1b2e;
-        border: 3px solid #1e1b2e;
-        border-radius: 999px;
-        padding: 8px 16px;
-        font-weight: 800;
-        font-size: 14px;
-        letter-spacing: 0.03em;
-        box-shadow: 0 4px 0 #1e1b2e;
-        transition: transform 0.14s cubic-bezier(0.22, 1.4, 0.36, 1),
-          background-color 0.16s ease;
+        font-size: 9px;
+        color: #ffd166;
+        text-shadow: 2px 2px 0 #0b0f1e, -1px -1px 0 #0b0f1e;
+        letter-spacing: 0.04em;
       }
 
-      .title-pill {
+      /* Top HUD Row: Left Vitals + Center Timer */
+      .hud-main-top {
+        position: relative;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        padding: 10px 14px 0;
+      }
+
+      .pixel-panel {
+        background: rgba(19, 24, 43, 0.92);
+        border: 2px solid #0b0f1e;
+        box-shadow: 2px 2px 0 #0b0f1e, inset 0 0 0 2px #364572;
+      }
+
+      /* 2. Top-Left Compact Vitals Panel (HP + Snow Meter) */
+      .vitals-panel {
+        padding: 8px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        min-width: 214px;
+      }
+
+      .vital-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .vital-label {
+        width: 40px;
+        font-size: 8px;
+        color: #ffd166;
+        text-shadow: 2px 2px 0 #0b0f1e;
+      }
+
+      .vital-label.snow-label {
+        color: #7cebff;
+      }
+
+      .vital-track {
+        position: relative;
+        flex: 1;
+        height: 14px;
+        background: #0b0f1e;
+        border: 2px solid #0b0f1e;
+        box-shadow: inset 0 0 0 1px #273256;
+      }
+
+      .vital-fill {
+        height: 100%;
+        width: 100%;
+        transition: width 0.08s linear;
+      }
+
+      .vital-fill.hp-fill {
         background: #ff2e54;
-        color: #ffffff;
-        text-shadow: 0 2px 0 #1e1b2e;
+        border-top: 2px solid #ff7992;
       }
 
-      .title-dot {
-        width: 12px;
-        height: 12px;
-        border-radius: 50%;
-        background: #ffd166;
-        border: 2px solid #1e1b2e;
-        flex-shrink: 0;
+      .vital-fill.snow-fill {
+        width: 35%;
+        background: #7cebff;
+        border-top: 2px solid #d8ffff;
       }
 
-      .terrain-pill {
-        min-width: 195px;
+      .vital-value {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
         justify-content: center;
+        font-size: 7px;
+        color: #ffffff;
+        text-shadow: 1px 1px 0 #0b0f1e, -1px -1px 0 #0b0f1e;
+      }
+
+      /* 3. Top-Center Timer & Terrain Strip */
+      .center-hud {
+        position: absolute;
+        left: 50%;
+        top: 10px;
+        transform: translateX(-50%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .timer-text {
+        font-size: 20px;
+        line-height: 1;
+        color: #ffffff;
+        text-shadow: 3px 3px 0 #0b0f1e, -2px -2px 0 #0b0f1e, 2px -2px 0 #0b0f1e,
+          -2px 2px 0 #0b0f1e;
+        letter-spacing: 0.06em;
+      }
+
+      .terrain-strip {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 10px;
+        font-size: 8px;
+        color: #eaf6ff;
+        text-shadow: 1px 1px 0 #0b0f1e;
       }
 
       .terrain-swatch {
-        width: 14px;
-        height: 14px;
-        border-radius: 50%;
-        border: 2px solid #1e1b2e;
-        background: #eaf6ff;
+        width: 10px;
+        height: 10px;
+        border: 2px solid #0b0f1e;
+        background: #2f406b;
         flex-shrink: 0;
-        transition: background-color 0.15s ease, transform 0.15s ease;
       }
 
-      .terrain-pill[data-zone='ice'] {
-        background: #38e8ff;
-        color: #1e1b2e;
-        transform: scale(1.06);
+      .terrain-strip[data-zone='ice'] {
+        box-shadow: 2px 2px 0 #0b0f1e, inset 0 0 0 2px #38e8ff;
+        color: #5cebff;
       }
 
-      .terrain-pill[data-zone='deep_snow'] {
-        background: #cbe4ff;
-        color: #1e1b2e;
+      .terrain-strip[data-zone='deep_snow'] {
+        box-shadow: 2px 2px 0 #0b0f1e, inset 0 0 0 2px #cbe6ff;
+        color: #eaf6ff;
       }
 
-      .terrain-pill[data-zone='heat'] {
-        background: #ff9f1c;
-        color: #1e1b2e;
-        transform: scale(1.05);
+      .terrain-strip[data-zone='heat'] {
+        box-shadow: 2px 2px 0 #0b0f1e, inset 0 0 0 2px #ff9f1c;
+        color: #ffd166;
       }
 
+      /* 4. Retro ARENA RESET! Toast */
+      .restart-toast {
+        position: absolute;
+        top: 86px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #13182b;
+        color: #ffd166;
+        border: 2px solid #ffd166;
+        box-shadow: 3px 3px 0 #0b0f1e;
+        padding: 7px 14px;
+        font-size: 10px;
+        text-shadow: 2px 2px 0 #0b0f1e;
+        opacity: 0;
+        transition: opacity 0.12s steps(3);
+      }
+
+      .restart-toast.visible {
+        opacity: 1;
+      }
+
+      /* 5. Bottom-Left Compact Keycap Bar */
       .hud-bottom {
         display: flex;
         align-items: flex-end;
-        justify-content: space-between;
-        gap: 12px;
+        justify-content: flex-start;
+        padding: 0 14px 12px;
       }
 
       .controls-bar {
         display: inline-flex;
         align-items: center;
-        gap: 14px;
-        background: rgba(255, 255, 255, 0.94);
-        border: 3px solid #1e1b2e;
-        border-radius: 16px;
-        padding: 8px 14px;
-        box-shadow: 0 4px 0 #1e1b2e;
-        color: #1e1b2e;
-        font-size: 13px;
-        font-weight: 700;
+        gap: 12px;
+        padding: 7px 10px;
+        font-size: 8px;
       }
 
       .control-item {
         display: inline-flex;
         align-items: center;
         gap: 6px;
+        color: #cbe6ff;
+        text-shadow: 1px 1px 0 #0b0f1e;
       }
 
       .kbd {
         display: inline-block;
         background: #ffd166;
-        color: #1e1b2e;
-        border: 2px solid #1e1b2e;
-        border-radius: 7px;
-        padding: 2px 7px;
-        font-size: 12px;
-        font-weight: 900;
-        box-shadow: 0 2px 0 #1e1b2e;
+        color: #111629;
+        border: 2px solid #0b0f1e;
+        box-shadow: 2px 2px 0 #0b0f1e;
+        padding: 3px 5px;
+        font-size: 8px;
       }
 
-      .restart-toast {
-        position: absolute;
-        top: 72px;
-        left: 50%;
-        transform: translateX(-50%) scale(0.85);
-        background: #ffd166;
-        color: #1e1b2e;
-        border: 3px solid #1e1b2e;
-        border-radius: 999px;
-        padding: 7px 18px;
-        font-weight: 900;
-        font-size: 14px;
-        letter-spacing: 0.04em;
-        box-shadow: 0 4px 0 #1e1b2e;
-        opacity: 0;
-        transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.22, 1.4, 0.36, 1);
-      }
-
-      .restart-toast.visible {
-        opacity: 1;
-        transform: translateX(-50%) scale(1);
-      }
-
-      @media (max-width: 640px) {
-        #ui-overlay {
-          padding: 10px 12px;
+      @media (max-width: 720px) {
+        .vitals-panel {
+          min-width: 164px;
+          padding: 6px 8px;
         }
-        .toybox-badge {
-          font-size: 12px;
-          padding: 6px 12px;
+        .timer-text {
+          font-size: 15px;
+        }
+        .terrain-strip {
+          font-size: 7px;
+          padding: 4px 7px;
         }
         .controls-bar {
-          font-size: 11px;
           gap: 8px;
-          padding: 6px 10px;
+          font-size: 7px;
+          padding: 5px 8px;
+        }
+        .kbd {
+          font-size: 7px;
+          padding: 2px 4px;
         }
       }
     </style>
@@ -212,29 +307,61 @@
     <div id="app">
       <div id="game-container"></div>
       <div id="ui-overlay">
-        <div class="hud-top">
-          <div class="toybox-badge title-pill">
-            <span class="title-dot"></span>
-            <span id="hud-title">NUTCRACKER: SNOWSTORM SURVIVORS</span>
+        <div>
+          <div class="xp-bar-wrap">
+            <div class="xp-bar-fill" id="hud-xp-fill"></div>
+            <div class="xp-level-badge" id="hud-level">LV 1</div>
           </div>
-          <div class="toybox-badge terrain-pill" id="hud-terrain" data-zone="snow">
-            <span class="terrain-swatch" id="hud-terrain-swatch"></span>
-            <span id="hud-terrain-label">CRISP SNOW</span>
+
+          <div class="hud-main-top">
+            <div class="pixel-panel vitals-panel">
+              <div class="vital-row">
+                <span class="vital-label" id="hud-hp-label">HP</span>
+                <div class="vital-track">
+                  <div class="vital-fill hp-fill" id="hud-hp-fill"></div>
+                  <div class="vital-value" id="hud-hp-value">100/100</div>
+                </div>
+              </div>
+              <div class="vital-row">
+                <span class="vital-label snow-label" id="hud-snow-label"
+                  >SNOW</span
+                >
+                <div class="vital-track">
+                  <div class="vital-fill snow-fill" id="hud-snow-fill"></div>
+                  <div class="vital-value" id="hud-snow-value">35%</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="center-hud">
+              <div class="timer-text" id="hud-timer">04:00</div>
+              <div
+                class="pixel-panel terrain-strip"
+                id="hud-terrain"
+                data-zone="snow"
+              >
+                <span class="terrain-swatch" id="hud-terrain-swatch"></span>
+                <span id="hud-terrain-label">MOONLIT SNOW</span>
+              </div>
+            </div>
           </div>
         </div>
 
         <div class="restart-toast" id="hud-restart-toast">ARENA RESET!</div>
 
         <div class="hud-bottom">
-          <div class="controls-bar">
+          <div class="pixel-panel controls-bar">
             <span class="control-item">
               <span class="kbd">WASD</span>
-              <span class="kbd">ARROWS</span>
-              <span id="hud-move-hint">Move &amp; Ski-Drift</span>
+              <span id="hud-move-hint">MOVE/SKI</span>
+            </span>
+            <span class="control-item">
+              <span class="kbd">SPACE</span>
+              <span id="hud-space-hint">SNOW WALL</span>
             </span>
             <span class="control-item">
               <span class="kbd">R</span>
-              <span id="hud-restart-hint">Instant Restart</span>
+              <span id="hud-restart-hint">RESTART</span>
             </span>
           </div>
         </div>

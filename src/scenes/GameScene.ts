@@ -3,6 +3,7 @@ import { audioManager } from '../audio/AudioManager';
 import {
   PALETTE,
   PLAYER_CONFIG,
+  RUN_DURATION_SECONDS,
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from '../constants';
@@ -12,36 +13,66 @@ import { SnowGrid } from '../systems/SnowGrid';
 import { uiManager } from '../ui/UIManager';
 
 /**
- * Main 1600x1600 Bright Toybox Diorama Arena Scene.
+ * Main 1600x1600 16-bit Pixel Art Winter Night Arena Scene.
  */
 export class GameScene extends Phaser.Scene {
   private snowGrid!: SnowGrid;
   private player!: Player;
   private inputManager!: InputManager;
 
+  private snowOverlayNear!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private snowOverlayFar!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private readonly snowSpawnBounds = { left: 0, top: 0, width: 480 };
+
+  private remainingSeconds = RUN_DURATION_SECONDS;
+  private xp = 0;
+  private maxXp = 100;
+  private level = 1;
+
   constructor() {
     super({ key: 'GameScene' });
   }
 
   public create(): void {
-    // 1. Build 1600x1600 Snowy Toybox Arena & Spatial Zones
+    this.remainingSeconds = RUN_DURATION_SECONDS;
+    this.xp = 0;
+    this.maxXp = 100;
+    this.level = 1;
+
+    // 1. Build 16x16 Pixel Tilemap Winter Arena
     this.snowGrid = new SnowGrid(this);
 
-    // 2. Populate Toybox Diorama Landmarks, Hearths & Perimeter Scenery
-    this.createHearthPropsAndEmbers();
-    this.createPerimeterScenery();
+    // 2. Animated Heat Zone Pixel Braziers, Dithered Glow & Props
+    this.createHearthBraziers();
+    this.createArenaScenery();
 
-    // 3. Spawn Nutcracker Hero in the central snowy courtyard
+    // 3. Spawn Animated 20x24 Pixel Nutcracker Hero
     this.player = new Player(
       this,
       PLAYER_CONFIG.SPAWN_X,
       PLAYER_CONFIG.SPAWN_Y
     );
 
-    // 4. Initialize InputManager & register automatic cleanup on scene restart/shutdown
+    // 4. Camera setup with crisp integer zoom (3x desktop, 2x compact) & roundPixels
+    const cam = this.cameras.main;
+    cam.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    cam.setBackgroundColor(PALETTE.NIGHT_VOID_HEX);
+    cam.setRoundPixels(true);
+    const initialZoom = this.applyResponsiveCameraZoom(
+      this.scale.width,
+      this.scale.height
+    );
+    cam.startFollow(this.player.container, true, 0.14, 0.14);
+    cam.fadeIn(160, 25, 33, 56);
+
+    // 5. Drifting screen-space pixel snowflakes
+    this.createSnowfallOverlay(this.scale.width, this.scale.height, initialZoom);
+
+    // 6. InputManager & Resize/Shutdown hooks
     this.inputManager = new InputManager();
     const onResize = (gameSize: Phaser.Structs.Size): void => {
-      this.applyResponsiveCameraZoom(gameSize.width, gameSize.height);
+      const z = this.applyResponsiveCameraZoom(gameSize.width, gameSize.height);
+      this.updateSnowfallBounds(gameSize.width, gameSize.height, z);
     };
     this.scale.on(Phaser.Scale.Events.RESIZE, onResize);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -49,113 +80,199 @@ export class GameScene extends Phaser.Scene {
       this.inputManager.destroy();
     });
 
-    // 5. Configure smooth camera follow within the 1600x1600 world
-    const cam = this.cameras.main;
-    cam.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-    cam.setBackgroundColor(PALETTE.SNOW_FLOOR_HEX);
-    this.applyResponsiveCameraZoom(this.scale.width, this.scale.height);
-    cam.startFollow(this.player.container, false, 0.12, 0.12);
-    cam.fadeIn(180, 234, 246, 255);
-
-    // Sync HUD terrain badge immediately
+    // 7. Initial HUD sync
+    uiManager.setTimer(this.remainingSeconds);
+    uiManager.setVitals(
+      this.player.getHp(),
+      this.player.getMaxHp(),
+      this.player.getSnowMeter()
+    );
+    uiManager.setXp(this.xp, this.maxXp, this.level);
     uiManager.setTerrainZone(this.player.getTerrainZone());
   }
 
-  private applyResponsiveCameraZoom(viewW: number, viewH: number): void {
-    const zoom = Phaser.Math.Clamp(
-      Math.max(viewW / 1220, viewH / 820),
-      0.9,
-      1.85
-    );
+  private applyResponsiveCameraZoom(viewW: number, viewH: number): number {
+    const zoom = viewW >= 900 && viewH >= 540 ? 3 : 2;
     this.cameras.main.setZoom(zoom);
+    return zoom;
   }
 
-  private createHearthPropsAndEmbers(): void {
+  private createHearthBraziers(): void {
     for (const hz of this.snowGrid.heatZones) {
-      const hearth = this.add
-        .image(hz.x, hz.y, 'prop_hearth')
-        .setOrigin(0.5, 0.6)
-        .setScale(0.5)
-        .setDepth(hz.y);
-
-      // Lively cozy flame flicker tween
-      this.tweens.add({
-        targets: hearth,
-        scaleX: { from: 0.48, to: 0.53 },
-        scaleY: { from: 0.52, to: 0.475 },
-        duration: 420 + Math.round(hz.phaseOffset * 55),
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut',
-      });
-
-      // Rising warm golden sparks & embers
+      // Concentric pixel-dithered amber/orange glow on the ground
       this.add
-        .particles(hz.x, hz.y - 10, 'particle_ember', {
-          x: { min: -22, max: 22 },
-          y: { min: -8, max: 8 },
-          speedY: { min: -48, max: -20 },
-          speedX: { min: -14, max: 14 },
-          scale: { start: 0.75, end: 0 },
-          alpha: { start: 0.9, end: 0 },
-          lifespan: { min: 650, max: 1150 },
-          frequency: 130,
+        .sprite(hz.x, hz.y, 'heat_glow', 0)
+        .setOrigin(0.5, 0.5)
+        .setDepth(2)
+        .play('heat_glow_pulse');
+
+      // Ornate iron fire-brazier with 3-frame animated pixel fire
+      this.add
+        .sprite(hz.x, hz.y + 4, 'brazier_fire', 0)
+        .setOrigin(0.5, 0.8)
+        .setDepth(hz.y)
+        .play('brazier_burn');
+
+      // Rising 2x2 square pixel embers
+      this.add
+        .particles(hz.x, hz.y - 6, 'px_ember', {
+          x: { min: -7, max: 7 },
+          y: { min: -4, max: 2 },
+          speedY: { min: -24, max: -12 },
+          speedX: { min: -6, max: 6 },
+          alpha: { start: 1, end: 0 },
+          lifespan: { min: 450, max: 900 },
+          frequency: 170,
         })
         .setDepth(hz.y + 2);
     }
   }
 
-  private createPerimeterScenery(): void {
-    // Snow-covered Karaganda Terrikon landmark in the scenic upper-right overlook
+  private createArenaScenery(): void {
+    // Snow-covered pixel Karaganda Terrikon landmark in northeast overlook
     this.add
-      .image(1445, 138, 'prop_terrikon')
-      .setOrigin(0.5, 0.85)
-      .setScale(0.5)
-      .setDepth(138);
+      .sprite(1184, 304, 'pixel_terrikon', 0)
+      .setOrigin(0.5, 0.9)
+      .setDepth(304)
+      .play('terrikon_star');
 
-    // Festive snow-dusted Pine Trees framing the 1600x1600 Toybox border
-    const treePositions: Array<{ x: number; y: number; scale?: number }> = [
-      { x: 110, y: 118, scale: 1.0 },
-      { x: 420, y: 86, scale: 0.92 },
-      { x: 960, y: 88, scale: 0.95 },
-      { x: 1245, y: 92, scale: 0.9 },
-      { x: 86, y: 460, scale: 0.96 },
-      { x: 84, y: 960, scale: 1.02 },
-      { x: 108, y: 1485, scale: 1.0 },
-      { x: 520, y: 1528, scale: 0.94 },
-      { x: 1050, y: 1528, scale: 0.96 },
-      { x: 1495, y: 1490, scale: 1.02 },
-      { x: 1515, y: 1040, scale: 0.95 },
-      { x: 1515, y: 560, scale: 0.94 },
+    // Blinking pixel pine trees (including one tucked near spawn vista!)
+    const pineCoords: Array<{ x: number; y: number }> = [
+      { x: 696, y: 888 }, // Visible right near spawn!
+      { x: 960, y: 720 },
+      { x: 120, y: 120 },
+      { x: 400, y: 96 },
+      { x: 760, y: 96 },
+      { x: 1120, y: 96 },
+      { x: 1460, y: 120 },
+      { x: 96, y: 420 },
+      { x: 96, y: 780 },
+      { x: 96, y: 1160 },
+      { x: 120, y: 1480 },
+      { x: 480, y: 1504 },
+      { x: 960, y: 1504 },
+      { x: 1460, y: 1480 },
+      { x: 1504, y: 1120 },
+      { x: 1504, y: 680 },
+      { x: 1504, y: 320 },
+      { x: 592, y: 360 },
+      { x: 1020, y: 1240 },
     ];
 
-    for (const pos of treePositions) {
-      this.add
-        .image(pos.x, pos.y, 'prop_pine')
+    pineCoords.forEach((p, idx) => {
+      const tree = this.add
+        .sprite(p.x, p.y, 'pine_tree', idx % 2)
         .setOrigin(0.5, 0.9)
-        .setScale((pos.scale ?? 1) * 0.5)
-        .setDepth(pos.y);
+        .setDepth(p.y);
+      tree.play({ key: 'pine_blink', startFrame: idx % 2 });
+    });
+
+    // Wrapped pixel gifts near spawn tree & corner snowbanks
+    const gifts: Array<{ x: number; y: number; key: string }> = [
+      { x: 682, y: 893, key: 'pixel_gift_red' },
+      { x: 710, y: 894, key: 'pixel_gift_cyan' },
+      { x: 140, y: 130, key: 'pixel_gift_cyan' },
+      { x: 1442, y: 1490, key: 'pixel_gift_red' },
+      { x: 142, y: 1488, key: 'pixel_gift_red' },
+    ];
+
+    for (const g of gifts) {
+      this.add
+        .image(g.x, g.y, g.key)
+        .setOrigin(0.5, 0.9)
+        .setDepth(g.y);
     }
 
-    // Toybox Gift Blocks tucked near corner snowbanks
-    const giftPositions: Array<{ x: number; y: number }> = [
-      { x: 168, y: 132 },
-      { x: 156, y: 1498 },
-      { x: 1438, y: 1502 },
-      { x: 755, y: 92 },
+    // Wooden snow-topped pixel fences framing sections of the courtyard
+    const hFencePositions: Array<{ x: number; y: number }> = [
+      { x: 760, y: 744 },
+      { x: 776, y: 744 },
+      { x: 824, y: 744 },
+      { x: 840, y: 744 },
+      { x: 760, y: 856 },
+      { x: 776, y: 856 },
+      { x: 824, y: 856 },
+      { x: 840, y: 856 },
     ];
-
-    for (const gp of giftPositions) {
+    for (const f of hFencePositions) {
       this.add
-        .image(gp.x, gp.y, 'prop_gift')
-        .setOrigin(0.5, 0.88)
-        .setScale(0.5)
-        .setDepth(gp.y);
+        .image(f.x, f.y, 'pixel_fence_h')
+        .setOrigin(0.5, 0.85)
+        .setDepth(f.y);
     }
   }
 
-  public update(time: number, delta: number): void {
-    // Instant Restart on 'R'
+  private createSnowfallOverlay(
+    viewW: number,
+    viewH: number,
+    zoom: number
+  ): void {
+    this.updateSnowfallBounds(viewW, viewH, zoom);
+
+    const randomSnowSource: Phaser.Types.GameObjects.Particles.RandomZoneSource =
+      {
+        getRandomPoint: (point: Phaser.Types.Math.Vector2Like): void => {
+          point.x =
+            this.snowSpawnBounds.left +
+            Math.random() * this.snowSpawnBounds.width;
+          point.y = this.snowSpawnBounds.top + Math.random() * 4;
+        },
+      };
+
+    this.snowOverlayFar = this.add
+      .particles(0, 0, 'px_flake_1', {
+        speedY: { min: 18, max: 32 },
+        speedX: { min: -12, max: -4 },
+        alpha: { start: 0.55, end: 0.1 },
+        lifespan: 7500,
+        frequency: 95,
+        emitZone: { type: 'random', source: randomSnowSource },
+      })
+      .setScrollFactor(0)
+      .setDepth(5000);
+
+    this.snowOverlayNear = this.add
+      .particles(0, 0, 'px_flake_2', {
+        speedY: { min: 30, max: 48 },
+        speedX: { min: -18, max: -7 },
+        alpha: { start: 0.78, end: 0.2 },
+        lifespan: 5500,
+        frequency: 150,
+        emitZone: { type: 'random', source: randomSnowSource },
+      })
+      .setScrollFactor(0)
+      .setDepth(5001);
+
+    // Seed initial screen flakes so snow is already drifting on frame 1
+    const worldSpanW = viewW / zoom;
+    const worldSpanH = viewH / zoom;
+    const left = viewW * 0.5 - worldSpanW * 0.5;
+    const top = viewH * 0.5 - worldSpanH * 0.5;
+    for (let i = 0; i < 28; i++) {
+      const fx = left + Math.random() * worldSpanW;
+      const fy = top + Math.random() * worldSpanH;
+      this.snowOverlayFar.emitParticleAt(fx, fy, 1);
+      if (i % 2 === 0) {
+        this.snowOverlayNear.emitParticleAt(fx, fy, 1);
+      }
+    }
+  }
+
+  private updateSnowfallBounds(
+    viewW: number,
+    viewH: number,
+    zoom: number
+  ): void {
+    const spanW = viewW / zoom;
+    const left = viewW * 0.5 - spanW * 0.5;
+    const top = viewH * 0.5 - (viewH / zoom) * 0.5;
+
+    this.snowSpawnBounds.left = left - 24;
+    this.snowSpawnBounds.top = top - 8;
+    this.snowSpawnBounds.width = spanW + 64;
+  }
+
+  public update(_time: number, delta: number): void {
     if (this.inputManager.consumeRestartPressed()) {
       audioManager.playRestartChime();
       uiManager.showRestartToast();
@@ -164,15 +281,17 @@ export class GameScene extends Phaser.Scene {
     }
 
     const dt = Math.min(delta / 1000, 0.05);
+    this.remainingSeconds = Math.max(0, this.remainingSeconds - dt);
 
-    // Animate pulsing golden Heat Zone glow rings
-    this.snowGrid.update(time);
-
-    // Update Nutcracker movement, ski-drift physics & squash-and-stretch tilt
     const moveDir = this.inputManager.getMovementVector();
     const activeZone = this.player.update(dt, moveDir, this.snowGrid);
 
-    // Update HTML/CSS Toybox HUD badge
+    uiManager.setTimer(this.remainingSeconds);
+    uiManager.setVitals(
+      this.player.getHp(),
+      this.player.getMaxHp(),
+      this.player.getSnowMeter()
+    );
     uiManager.setTerrainZone(activeZone);
   }
 }

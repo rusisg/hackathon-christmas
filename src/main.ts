@@ -1,3 +1,4 @@
+import '@fontsource/press-start-2p';
 import Phaser from 'phaser';
 import { PALETTE } from './constants';
 import { BootScene } from './scenes/BootScene';
@@ -6,7 +7,10 @@ import { GameScene } from './scenes/GameScene';
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: 'game-container',
-  backgroundColor: PALETTE.SNOW_FLOOR_HEX,
+  backgroundColor: PALETTE.NIGHT_VOID_HEX,
+  pixelArt: true,
+  antialias: false,
+  roundPixels: true,
   scale: {
     mode: Phaser.Scale.RESIZE,
     autoCenter: Phaser.Scale.CENTER_BOTH,
@@ -14,8 +18,9 @@ const config: Phaser.Types.Core.GameConfig = {
     height: window.innerHeight,
   },
   render: {
-    antialias: true,
-    pixelArt: false,
+    antialias: false,
+    pixelArt: true,
+    roundPixels: true,
     powerPreference: 'high-performance',
   },
   scene: [BootScene, GameScene],

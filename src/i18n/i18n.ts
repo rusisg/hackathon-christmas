@@ -3,8 +3,11 @@ import { TerrainZone } from '../constants';
 export type LanguageCode = 'EN' | 'RU' | 'KZ';
 
 export interface LocaleStrings {
-  title: string;
+  hpLabel: string;
+  snowLabel: string;
+  levelPrefix: string;
   moveHint: string;
+  spaceHint: string;
   restartHint: string;
   restartedToast: string;
   zones: Record<TerrainZone, string>;
@@ -12,39 +15,48 @@ export interface LocaleStrings {
 
 export const TRANSLATIONS: Record<LanguageCode, LocaleStrings> = {
   EN: {
-    title: 'NUTCRACKER: SNOWSTORM SURVIVORS',
-    moveHint: 'Move & Ski-Drift',
-    restartHint: 'Instant Restart',
+    hpLabel: 'HP',
+    snowLabel: 'SNOW',
+    levelPrefix: 'LV',
+    moveHint: 'MOVE/SKI',
+    spaceHint: 'SNOW WALL',
+    restartHint: 'RESTART',
     restartedToast: 'ARENA RESET!',
     zones: {
-      snow: 'CRISP SNOW',
+      snow: 'MOONLIT SNOW',
       deep_snow: 'DEEP SNOWDRIFT',
-      ice: 'TURBO ICE SKI +48%',
-      heat: 'WARM HEARTH ZONE',
+      ice: 'TURBO ICE +52%',
+      heat: 'HEARTH MELT ZONE',
     },
   },
   RU: {
-    title: 'ЩЕЛКУНЧИК: СНЕЖНЫЙ ШТОРМ',
-    moveHint: 'Движение и дрифт',
-    restartHint: 'Быстрый рестарт',
+    hpLabel: 'ХП',
+    snowLabel: 'СНЕГ',
+    levelPrefix: 'УР',
+    moveHint: 'ХОД/ЛЁД',
+    spaceHint: 'СТЕНА',
+    restartHint: 'РЕСТАРТ',
     restartedToast: 'АРЕНА ОБНОВЛЕНА!',
     zones: {
-      snow: 'СВЕЖИЙ СНЕГ',
+      snow: 'НОЧНОЙ СНЕГ',
       deep_snow: 'ГЛУБОКИЙ СУГРОБ',
-      ice: 'ТУРБО-ЛЁД +48%',
-      heat: 'ТЕПЛО КАМИНА',
+      ice: 'ТУРБО-ЛЁД +52%',
+      heat: 'ЗОНА ТАЯНИЯ',
     },
   },
   KZ: {
-    title: 'ЩЕЛКУНЧИК: ҚАРЛЫ ДАУЫЛ',
-    moveHint: 'Қозғалу және сырғанау',
-    restartHint: 'Жылдам қайта бастау',
+    hpLabel: 'HP',
+    snowLabel: 'ҚАР',
+    levelPrefix: 'ДЕҢ',
+    moveHint: 'ЖҮРУ/МҰЗ',
+    spaceHint: 'ҚАР ҚАБЫРҒА',
+    restartHint: 'ҚАЙТА',
     restartedToast: 'АРЕНА ЖАҢАРТЫЛДЫ!',
     zones: {
-      snow: 'ТАЗА ҚАР',
-      deep_snow: 'ҚАЛЫҢ КҮРТІК ҚАР',
-      ice: 'ТУРБО МҰЗ +48%',
-      heat: 'ЖЫЛЫ ОШАҚ АЙМАҒЫ',
+      snow: 'ТҮНГІ ҚАР',
+      deep_snow: 'ҚАЛЫҢ КҮРТІК',
+      ice: 'ТУРБО МҰЗ +52%',
+      heat: 'ЕРІТУ АЙМАҒЫ',
     },
   },
 };
