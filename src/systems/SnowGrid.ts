@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import {
+  PUDDLE_REFREEZE_SECONDS,
   TILE_SIZE,
   TerrainZone,
   WORLD_HEIGHT,
@@ -13,6 +14,24 @@ export interface HeatZoneDef {
   row: number;
   radius: number;
   coreRadius: number;
+}
+
+interface TempHeatZone {
+  x: number;
+  y: number;
+  radius: number;
+  remaining: number;
+  glowSprite: Phaser.GameObjects.Sprite;
+  emberEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
+}
+
+interface MeltPuddle {
+  x: number;
+  y: number;
+  radius: number;
+  remaining: number;
+  sprite: Phaser.GameObjects.Sprite;
+  steamEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
 }
 
 const CELL_SNOW = 0;
@@ -63,6 +82,8 @@ export class SnowGrid {
   private groundLayer!: Phaser.Tilemaps.TilemapLayer;
 
   public readonly heatZones: HeatZoneDef[] = [];
+  private readonly tempHeatZones: TempHeatZone[] = [];
+  private readonly meltPuddles: MeltPuddle[] = [];
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
@@ -376,9 +397,11 @@ export class SnowGrid {
     );
     const cell = this.cells[row * this.cols + col];
 
+    if (cell === CELL_HEAT || this.isInTempHeat(x, y)) {
+      return 'heat';
+    }
+
     switch (cell) {
-      case CELL_HEAT:
-        return 'heat';
       case CELL_ICE:
         return 'ice';
       case CELL_DEEP_SNOW:
@@ -386,6 +409,149 @@ export class SnowGrid {
       default:
         return 'snow';
     }
+  }
+
+  private isInTempHeat(x: number, y: number): boolean {
+    for (let i = 0; i < this.tempHeatZones.length; i++) {
+      const hz = this.tempHeatZones[i];
+      const dx = x - hz.x;
+      const dy = y - hz.y;
+      if (dx * dx + dy * dy <= hz.radius * hz.radius) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public isHeatAt(x: number, y: number): boolean {
+    return this.getTerrainAt(x, y) === 'heat';
+  }
+
+  public spawnTempHeatZone(
+    x: number,
+    y: number,
+    radius: number,
+    durationSeconds: number
+  ): void {
+    // Cap active temp heat zones to keep frame time steady
+    if (this.tempHeatZones.length >= 18) {
+      const oldest = this.tempHeatZones.shift();
+      if (oldest) {
+        oldest.glowSprite.destroy();
+        oldest.emberEmitter.destroy();
+      }
+    }
+
+    const scale = Phaser.Math.Clamp((radius * 2) / 112, 0.35, 1.1);
+    const glowSprite = this.scene.add
+      .sprite(Math.round(x), Math.round(y), 'heat_glow', 0)
+      .setOrigin(0.5, 0.5)
+      .setScale(scale)
+      .setDepth(2)
+      .play('heat_glow_pulse');
+
+    const emberEmitter = this.scene.add
+      .particles(Math.round(x), Math.round(y), 'px_ember', {
+        x: { min: -Math.round(radius * 0.45), max: Math.round(radius * 0.45) },
+        y: { min: -4, max: 4 },
+        speedY: { min: -22, max: -10 },
+        speedX: { min: -5, max: 5 },
+        alpha: { start: 0.95, end: 0 },
+        lifespan: { min: 350, max: 700 },
+        frequency: 190,
+      })
+      .setDepth(Math.round(y) + 1);
+
+    this.tempHeatZones.push({
+      x,
+      y,
+      radius,
+      remaining: durationSeconds,
+      glowSprite,
+      emberEmitter,
+    });
+  }
+
+  public spawnMeltPuddle(x: number, y: number, radius = 24): void {
+    const px = Math.round(x);
+    const py = Math.round(y);
+
+    const sprite = this.scene.add
+      .sprite(px, py, 'water_puddle', 0)
+      .setOrigin(0.5, 0.5)
+      .setDepth(3)
+      .play('puddle_steam');
+
+    const steamEmitter = this.scene.add
+      .particles(px, py - 2, 'px_steam', {
+        x: { min: -8, max: 8 },
+        y: { min: -3, max: 3 },
+        speedY: { min: -22, max: -10 },
+        speedX: { min: -5, max: 5 },
+        alpha: { start: 0.9, end: 0 },
+        lifespan: { min: 300, max: 560 },
+        frequency: 110,
+      })
+      .setDepth(py + 2);
+
+    this.meltPuddles.push({
+      x: px,
+      y: py,
+      radius,
+      remaining: PUDDLE_REFREEZE_SECONDS,
+      sprite,
+      steamEmitter,
+    });
+  }
+
+  public update(dt: number): void {
+    for (let i = this.tempHeatZones.length - 1; i >= 0; i--) {
+      const hz = this.tempHeatZones[i];
+      hz.remaining -= dt;
+      if (hz.remaining <= 0) {
+        hz.glowSprite.destroy();
+        hz.emberEmitter.destroy();
+        this.tempHeatZones.splice(i, 1);
+      } else if (hz.remaining < 0.6) {
+        hz.glowSprite.setAlpha(hz.remaining / 0.6);
+      }
+    }
+
+    for (let i = this.meltPuddles.length - 1; i >= 0; i--) {
+      const puddle = this.meltPuddles[i];
+      puddle.remaining -= dt;
+      if (puddle.remaining <= 0) {
+        this.carveIceCircle(puddle.x, puddle.y, puddle.radius);
+        const burst = this.scene.add
+          .particles(puddle.x, puddle.y, 'px_ice', {
+            speed: { min: 14, max: 42 },
+            alpha: { start: 1, end: 0 },
+            lifespan: 300,
+            emitting: false,
+          })
+          .setDepth(8);
+        burst.explode(10, puddle.x, puddle.y);
+        this.scene.time.delayedCall(340, () => burst.destroy());
+
+        puddle.sprite.destroy();
+        puddle.steamEmitter.destroy();
+        this.meltPuddles.splice(i, 1);
+      }
+    }
+  }
+
+  public destroy(): void {
+    for (const hz of this.tempHeatZones) {
+      hz.glowSprite.destroy();
+      hz.emberEmitter.destroy();
+    }
+    this.tempHeatZones.length = 0;
+
+    for (const p of this.meltPuddles) {
+      p.sprite.destroy();
+      p.steamEmitter.destroy();
+    }
+    this.meltPuddles.length = 0;
   }
 
   /**
@@ -407,6 +573,8 @@ export class SnowGrid {
 
     for (let r = minR; r <= maxR; r++) {
       for (let c = minC; c <= maxC; c++) {
+        // Never overwrite permanent fire-brazier heat tiles with ice
+        if (this.cells[r * this.cols + c] === CELL_HEAT) continue;
         const tileId = this.pickTileForCell(c, r);
         this.tileData[r][c] = tileId;
         this.groundLayer.putTileAt(tileId, c, r);

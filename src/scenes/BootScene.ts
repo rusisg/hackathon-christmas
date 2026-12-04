@@ -15,6 +15,15 @@ export class BootScene extends Phaser.Scene {
   public create(): void {
     this.createWinterTileset();
     this.createNutcrackerSheet();
+    this.createMouseScoutSheet();
+    this.createMouseArmoredSheet();
+    this.createMouseCandleSheet();
+    this.createMouseKingSheet();
+    this.createSnowballTextures();
+    this.createSnowWallTexture();
+    this.createWaterPuddleSheet();
+    this.createBossLanternSheet();
+    this.createXpGemTextures();
     this.createBrazierFireSheet();
     this.createHeatGlowSheet();
     this.createPineTreeSheet();
@@ -580,9 +589,10 @@ export class BootScene extends Phaser.Scene {
   }
 
   private createNutcrackerSheet(): void {
-    const frameW = 20;
-    const frameH = 24;
-    const frameCount = 5;
+    // 2004 film ("Щелкунчик и мышиный король") 24x28 pixel hero
+    const frameW = 24;
+    const frameH = 28;
+    const frameCount = 6;
     const surface = this.createCanvas(
       'nutcracker_sheet',
       frameW * frameCount,
@@ -592,154 +602,209 @@ export class BootScene extends Phaser.Scene {
     const { tex, ctx } = surface;
 
     const pal: PixelPalette = {
-      O: '#111629', // 1px crisp dark outline
-      W: '#FFFFFF', // Plume, mustache, white cross-belt
-      G: PALETTE.HERO_GOLD_HEX, // Gold trim/epaulets/buckle
-      R: PALETTE.HERO_CRIMSON_HEX, // Crimson coat
-      D: '#B81436', // Darker crimson shade
-      H: '#242A48', // Shako hat navy-charcoal
-      F: '#FFD6B0', // Wooden toy face
-      P: '#FF6B8B', // Rosy cheeks
-      C: PALETTE.HERO_SCARF_HEX, // Bright cyan scarf
-      T: '#15B2CC', // Cyan scarf shade
-      B: '#1B223C', // Boots
+      O: '#111629', // Crisp 1px outline
+      N: '#1A233E', // Navy Napoleon bicorne
+      M: '#2B3A66', // Bicorne highlight
+      G: PALETTE.HERO_GOLD_HEX, // Gold trim, epaulets, frog-braids
+      R: PALETTE.HERO_CRIMSON_HEX, // Scarlet hussar jacket & cockade
+      D: '#B81436', // Scarlet shade
+      W: '#FFFFFF', // Plume, teeth, cross-strap, eye whites
+      E: '#EAF6FF', // Crisp white trousers
+      H: '#5C3018', // Wavy dark-chestnut hair
+      h: '#7D4422', // Chestnut hair highlight
+      F: '#FFE0BC', // Wooden toy face
+      P: '#FF5C7C', // Rosy round wooden cheeks
+      J: '#E6BC94', // Hinged wooden jaw shade
+      T: '#9BB0C9', // Tooth divider line
+      B: '#161D33', // Boots
     };
 
     const frames: readonly string[][] = [
       // Frame 0: Idle A
       [
-        '.......OOOOOO.......',
-        '......OWWWWWWO......',
-        '......OWWWWWWO......',
-        '.....OOHHHHHHOO.....',
-        '.....OHRRRRRRHO.....',
-        '.....OHHHGGHHHO.....',
-        '.....OHHHHHHHHO.....',
-        '....OOGGGGGGGGOO....',
-        '.....OFFFFFFFFO.....',
-        '.....OFOWFFWOFO.....',
-        '.....OPFFFFFFPO.....',
-        '....OOWWWWWWWWOO....',
-        '...OOCCCCCCCCCCOO...',
-        '..OOTCRRRRRRRRCGO...',
-        '..OGRRWWRRRRWWRRGO..',
-        '..ORRRRWWRRRRWWRRO..',
-        '..OWORRRRRRRRRROWO..',
-        '....OGGGGGGGGGGO....',
-        '....ORRRRGGDDDDO....',
-        '....OWWWWOOWWWWO....',
-        '....OGGGGOOGGGGO....',
-        '....OBBBBOOBBBBO....',
-        '....OOOOOO.OOOOOO...',
-        '....................',
+        '.........OOOOOO.........',
+        '........ORWWRRWO........',
+        '......OOONNNNNNOOO......',
+        '....OONNNMMMMMMNNNOO....',
+        '..OONNNMMNNNNNNMMNNNOO..',
+        '.ONNNGGGGGGGGGGGGGGGNNO.',
+        '.OOGGGGGGGGGGGGGGGGGGOO.',
+        '..OOHhOFFFFFFFFFFOhHOO..',
+        '..OHhOOFWOFFFOFWOFhHO...',
+        '..OHOOFFOOFFFOFFOOFOO...',
+        '..OOOFPPFFFFFFFFPPFOO...',
+        '....OOFFJWWWWWWJFFOO....',
+        '....OOJJJWWTWWTWJJOO....',
+        '.....OJJJWWWWWWJJJO.....',
+        '....OORRRRRRRRRRRROO....',
+        '...OGGRRGGGRRGGGRRGGO...',
+        '..OGGRRRWWRRRRWWWRRGGO..',
+        '..OFRRRRGGGRRGGGRRRRFO..',
+        '..OORRRRRWWRRRWWRRRROO..',
+        '....OORRRRRRRRRRRROO....',
+        '.....OGGGGGGGGGGGGO.....',
+        '.....ODDDDGGGGDDDDO.....',
+        '.....OEEEEEOOEEEEEO.....',
+        '.....OEEEEEOOEEEEEO.....',
+        '.....OBBBBBOOBBBBBO.....',
+        '.....OBBBBBOOBBBBBO.....',
+        '.....OOOOOOO.OOOOOOO....',
+        '........................',
       ],
-      // Frame 1: Idle B (1px breath & scarf tip twitch)
+      // Frame 1: Idle B (1px breath)
       [
-        '....................',
-        '.......OOOOOO.......',
-        '......OWWWWWWO......',
-        '......OWWWWWWO......',
-        '.....OOHHHHHHOO.....',
-        '.....OHRRRRRRHO.....',
-        '.....OHHHGGHHHO.....',
-        '.....OHHHHHHHHO.....',
-        '....OOGGGGGGGGOO....',
-        '.....OFFFFFFFFO.....',
-        '.....OFOWFFWOFO.....',
-        '.....OPFFFFFFPO.....',
-        '....OOWWWWWWWWOO....',
-        '..OOOCCCCCCCCCCOO...',
-        '.OOTCCRRRRRRRRCGO...',
-        '..OGRRWWRRRRWWRRGO..',
-        '..ORRRRWWRRRRWWRRO..',
-        '..OWORRRRRRRRRROWO..',
-        '....OGGGGGGGGGGO....',
-        '....ORRRRGGDDDDO....',
-        '....OWWWWOOWWWWO....',
-        '....OGGGGOOGGGGO....',
-        '....OBBBBOOBBBBO....',
-        '....OOOOOO.OOOOOO...',
+        '........................',
+        '.........OOOOOO.........',
+        '........ORWWRRWO........',
+        '......OOONNNNNNOOO......',
+        '....OONNNMMMMMMNNNOO....',
+        '..OONNNMMNNNNNNMMNNNOO..',
+        '.ONNNGGGGGGGGGGGGGGGNNO.',
+        '.OOGGGGGGGGGGGGGGGGGGOO.',
+        '..OOHhOFFFFFFFFFFOhHOO..',
+        '..OHhOOFWOFFFOFWOFhHO...',
+        '..OHOOFFOOFFFOFFOOFOO...',
+        '..OOOFPPFFFFFFFFPPFOO...',
+        '....OOFFJWWWWWWJFFOO....',
+        '....OOJJJWWTWWTWJJOO....',
+        '.....OJJJWWWWWWJJJO.....',
+        '....OORRRRRRRRRRRROO....',
+        '...OGGRRGGGRRGGGRRGGO...',
+        '..OGGRRRWWRRRRWWWRRGGO..',
+        '..OFRRRRGGGRRGGGRRRRFO..',
+        '..OORRRRRWWRRRWWRRRROO..',
+        '....OORRRRRRRRRRRROO....',
+        '.....OGGGGGGGGGGGGO.....',
+        '.....ODDDDGGGGDDDDO.....',
+        '.....OEEEEEOOEEEEEO.....',
+        '.....OBBBBBOOBBBBBO.....',
+        '.....OBBBBBOOBBBBBO.....',
+        '.....OOOOOOO.OOOOOOO....',
+        '........................',
       ],
-      // Frame 2: Walk Step L (left boot forward, 1px lift, scarf streaming)
+      // Frame 2: Walk L (left boot forward)
       [
-        '....................',
-        '.......OOOOOO.......',
-        '......OWWWWWWO......',
-        '......OWWWWWWO......',
-        '.....OOHHHHHHOO.....',
-        '.....OHRRRRRRHO.....',
-        '.....OHHHGGHHHO.....',
-        '.....OHHHHHHHHO.....',
-        '....OOGGGGGGGGOO....',
-        '.....OFFFFFFFFO.....',
-        '.....OFOWFFWOFO.....',
-        '.....OPFFFFFFPO.....',
-        '.OOOOOWWWWWWWWOO....',
-        'OOTTTCCCCCCCCCCOO...',
-        '.OOOGCRRRRRRRRCGO...',
-        '..OGRRWWRRRRWWRRGO..',
-        '..ORRRRWWRRRRWWRRO..',
-        '...WORRRRRRRRRROWO..',
-        '....OGGGGGGGGGGO....',
-        '....ORRRRGGDDDDO....',
-        '...OWWWWO..OWWWWO...',
-        '...OGGGGO..OGGGGO...',
-        '..OBBBBOO...OBBBBO..',
-        '..OOOOOO.....OOOOO..',
+        '........................',
+        '.........OOOOOO.........',
+        '........ORWWRRWO........',
+        '......OOONNNNNNOOO......',
+        '....OONNNMMMMMMNNNOO....',
+        '..OONNNMMNNNNNNMMNNNOO..',
+        '.ONNNGGGGGGGGGGGGGGGNNO.',
+        '.OOGGGGGGGGGGGGGGGGGGOO.',
+        '..OOHhOFFFFFFFFFFOhHOO..',
+        '..OHhOOFWOFFFOFWOFhHO...',
+        '..OHOOFFOOFFFOFFOOFOO...',
+        '..OOOFPPFFFFFFFFPPFOO...',
+        '....OOFFJWWWWWWJFFOO....',
+        '....OOJJJWWTWWTWJJOO....',
+        '.....OJJJWWWWWWJJJO.....',
+        '....OORRRRRRRRRRRROO....',
+        '...OGGRRGGGRRGGGRRGGO...',
+        '..OGGRRRWWRRRRWWWRRGGO..',
+        '..OFRRRRGGGRRGGGRRRRFO..',
+        '..OORRRRRWWRRRWWRRRROO..',
+        '....OORRRRRRRRRRRROO....',
+        '.....OGGGGGGGGGGGGO.....',
+        '....OEEEEEO..OEEEEEO....',
+        '...OEEEEEO....OEEEEEO...',
+        '...OBBBBBO....OBBBBBO...',
+        '...OOOOOOO.....OOOOOO...',
+        '........................',
+        '........................',
       ],
       // Frame 3: Walk Passing Stride
       [
-        '.......OOOOOO.......',
-        '......OWWWWWWO......',
-        '......OWWWWWWO......',
-        '.....OOHHHHHHOO.....',
-        '.....OHRRRRRRHO.....',
-        '.....OHHHGGHHHO.....',
-        '.....OHHHHHHHHO.....',
-        '....OOGGGGGGGGOO....',
-        '.....OFFFFFFFFO.....',
-        '.....OFOWFFWOFO.....',
-        '.....OPFFFFFFPO.....',
-        '....OOWWWWWWWWOO....',
-        '..OOOCCCCCCCCCCOO...',
-        '.OOTCCRRRRRRRRCGO...',
-        '..OGRRWWRRRRWWRRGO..',
-        '..ORRRRWWRRRRWWRRO..',
-        '..OWORRRRRRRRRROWO..',
-        '....OGGGGGGGGGGO....',
-        '....ORRRRGGDDDDO....',
-        '.....OWWWOOWWWWO....',
-        '.....OGGGOOGGGGO....',
-        '.....OBBBOOBBBBO....',
-        '.....OOOOOOOOOOO....',
-        '....................',
+        '.........OOOOOO.........',
+        '........ORWWRRWO........',
+        '......OOONNNNNNOOO......',
+        '....OONNNMMMMMMNNNOO....',
+        '..OONNNMMNNNNNNMMNNNOO..',
+        '.ONNNGGGGGGGGGGGGGGGNNO.',
+        '.OOGGGGGGGGGGGGGGGGGGOO.',
+        '..OOHhOFFFFFFFFFFOhHOO..',
+        '..OHhOOFWOFFFOFWOFhHO...',
+        '..OHOOFFOOFFFOFFOOFOO...',
+        '..OOOFPPFFFFFFFFPPFOO...',
+        '....OOFFJWWWWWWJFFOO....',
+        '....OOJJJWWTWWTWJJOO....',
+        '.....OJJJWWWWWWJJJO.....',
+        '....OORRRRRRRRRRRROO....',
+        '...OGGRRGGGRRGGGRRGGO...',
+        '..OGGRRRWWRRRRWWWRRGGO..',
+        '..OFRRRRGGGRRGGGRRRRFO..',
+        '..OORRRRRWWRRRWWRRRROO..',
+        '....OORRRRRRRRRRRROO....',
+        '.....OGGGGGGGGGGGGO.....',
+        '.....ODDDDGGGGDDDDO.....',
+        '......OEEEEOOEEEEO......',
+        '......OBBBBOOBBBBO......',
+        '......OBBBBOOBBBBO......',
+        '......OOOOOOOOOOOO......',
+        '........................',
+        '........................',
       ],
-      // Frame 4: Walk Step R (right boot forward, left back, scarf waving)
+      // Frame 4: Walk R (right boot forward)
       [
-        '....................',
-        '.......OOOOOO.......',
-        '......OWWWWWWO......',
-        '......OWWWWWWO......',
-        '.....OOHHHHHHOO.....',
-        '.....OHRRRRRRHO.....',
-        '.....OHHHGGHHHO.....',
-        '.....OHHHHHHHHO.....',
-        '....OOGGGGGGGGOO....',
-        '.....OFFFFFFFFO.....',
-        '.....OFOWFFWOFO.....',
-        '.....OPFFFFFFPO.....',
-        '..OOOOWWWWWWWWOO....',
-        '.OOTCCCCCCCCCCCOO...',
-        '..OOGCRRRRRRRRCGO...',
-        '..OGRRWWRRRRWWRRGO..',
-        '..ORRRRWWRRRRWWRRO..',
-        '..OWORRRRRRRRRROW...',
-        '....OGGGGGGGGGGO....',
-        '....ORRRRGGDDDDO....',
-        '....OWWWWO..OWWWWO..',
-        '....OGGGGO..OGGGGO..',
-        '...OBBBBO....OBBBBO.',
-        '...OOOOO......OOOOO.',
+        '........................',
+        '.........OOOOOO.........',
+        '........ORWWRRWO........',
+        '......OOONNNNNNOOO......',
+        '....OONNNMMMMMMNNNOO....',
+        '..OONNNMMNNNNNNMMNNNOO..',
+        '.ONNNGGGGGGGGGGGGGGGNNO.',
+        '.OOGGGGGGGGGGGGGGGGGGOO.',
+        '..OOHhOFFFFFFFFFFOhHOO..',
+        '..OHhOOFWOFFFOFWOFhHO...',
+        '..OHOOFFOOFFFOFFOOFOO...',
+        '..OOOFPPFFFFFFFFPPFOO...',
+        '....OOFFJWWWWWWJFFOO....',
+        '....OOJJJWWTWWTWJJOO....',
+        '.....OJJJWWWWWWJJJO.....',
+        '....OORRRRRRRRRRRROO....',
+        '...OGGRRGGGRRGGGRRGGO...',
+        '..OGGRRRWWRRRRWWWRRGGO..',
+        '..OFRRRRGGGRRGGGRRRRFO..',
+        '..OORRRRRWWRRRWWRRRROO..',
+        '....OORRRRRRRRRRRROO....',
+        '.....OGGGGGGGGGGGGO.....',
+        '.....OEEEEO..OEEEEO.....',
+        '....OEEEEEO..OEEEEEO....',
+        '....OBBBBBO..OBBBBBO....',
+        '....OOOOOOO..OOOOOOO....',
+        '........................',
+        '........................',
+      ],
+      // Frame 5: Nutcracker Punch (wooden fist thrust forward with gold glint!)
+      [
+        '........................',
+        '..........OOOOOO........',
+        '.........ORWWRRWO.......',
+        '.......OOONNNNNNOOO.....',
+        '.....OONNNMMMMMMNNNOO...',
+        '...OONNNMMNNNNNNMMNNNOO.',
+        '..ONNNGGGGGGGGGGGGGGGNNO',
+        '..OOGGGGGGGGGGGGGGGGGGOO',
+        '...OOHhOFFFFFFFFFFOhHOO.',
+        '...OHhOOFWOFFFOFWOFhHO..',
+        '...OHOOFFOOFFFOFFOOFOO..',
+        '...OOOFPPFFFFFFFFPPFOO..',
+        '.....OOFFJWWWWWWJFFOO...',
+        '.....OOJJJWWTWWTWJJOO...',
+        '......OJJJWWWWWWJJJO....',
+        '....OORRRRRRRRRRROOO..G.',
+        '...OGGRRGGGRRGGGRROOOOGW',
+        '...OORRRWWRRRRRRRRRFFFGO',
+        '....ORRRRRGGGRRGGGGOOOOW',
+        '....OORRRRRWWRRRWWRRO.G.',
+        '.....OORRRRRRRRRRROO....',
+        '......OGGGGGGGGGGO......',
+        '.....OEEEEEO.OEEEEEO....',
+        '....OEEEEEO...OEEEEEO...',
+        '....OBBBBBO...OBBBBBO...',
+        '....OOOOOOO...OOOOOOO...',
+        '........................',
+        '........................',
       ],
     ];
 
@@ -776,9 +841,764 @@ export class BootScene extends Phaser.Scene {
         frames: this.anims.generateFrameNumbers('nutcracker_sheet', {
           frames: [2, 4],
         }),
-        frameRate: 7,
+        frameRate: 8,
         repeat: -1,
       });
+    }
+
+    if (!this.anims.exists('nutcracker_punch')) {
+      this.anims.create({
+        key: 'nutcracker_punch',
+        frames: this.anims.generateFrameNumbers('nutcracker_sheet', {
+          frames: [5],
+        }),
+        frameRate: 12,
+        repeat: 0,
+      });
+    }
+  }
+
+  private createMouseScoutSheet(): void {
+    const frameW = 16;
+    const frameH = 16;
+    const frameCount = 2;
+    const surface = this.createCanvas('mouse_scout', frameW * frameCount, frameH);
+    if (!surface) return;
+    const { tex, ctx } = surface;
+
+    const pal: PixelPalette = {
+      O: '#111629',
+      F: '#6C5CE7', // Scrappy purple-grey fur
+      D: '#4B3F72', // Dark purple shade
+      I: '#FF8FAB', // Inner pink ear & sharp snout
+      Y: PALETTE.MOUSE_EYE_HEX, // Glowing yellow eyes
+      T: '#A88EC9', // Tail
+    };
+
+    const frames: readonly string[][] = [
+      [
+        '................',
+        '..OOO......OOO..',
+        '.OFIIO....OIIFO.',
+        '.OFIFFOOOOFFIFO.',
+        '.OFFFFFFFFFFFDO.',
+        '..OFFYFFFFYFFDO.',
+        '..OFFFFFFFFDDDO.',
+        '...OFFFFFFFDIIO.',
+        '..OOFFFFFFFDOOO.',
+        '.OTTFFFFFFFDDO..',
+        'OOT.OFFFFFFDDO..',
+        'OO..OODDFFFDO...',
+        '.....ODD..ODD...',
+        '....OIIO..OIIO..',
+        '....OOOO..OOOO..',
+        '................',
+      ],
+      [
+        '................',
+        '................',
+        '..OOO......OOO..',
+        '.OFIIO....OIIFO.',
+        '.OFIFFOOOOFFIFO.',
+        '.OFFFFFFFFFFFDO.',
+        '..OFFYFFFFYFFDO.',
+        '..OFFFFFFFFDDDO.',
+        'OO.OFFFFFFFDIIO.',
+        'OTOOFFFFFFFDOOO.',
+        '.OOTFFFFFFFDDO..',
+        '....OODDFFFDO...',
+        '....ODD....ODD..',
+        '...OIIO....OIIO.',
+        '...OOOO....OOOO.',
+        '................',
+      ],
+    ];
+
+    frames.forEach((grid, idx) => {
+      this.drawPixelGrid(ctx, grid, pal, idx * frameW, 0);
+    });
+    this.registerHorizontalFrames(tex, frameCount, frameW, frameH);
+
+    if (!this.anims.exists('mouse_scout_run')) {
+      this.anims.create({
+        key: 'mouse_scout_run',
+        frames: this.anims.generateFrameNumbers('mouse_scout', { frames: [0, 1] }),
+        frameRate: 8,
+        repeat: -1,
+      });
+    }
+  }
+
+  private createMouseArmoredSheet(): void {
+    const frameW = 18;
+    const frameH = 18;
+    const frameCount = 2;
+    const surface = this.createCanvas(
+      'mouse_armored',
+      frameW * frameCount,
+      frameH
+    );
+    if (!surface) return;
+    const { tex, ctx } = surface;
+
+    const pal: PixelPalette = {
+      O: '#111629',
+      S: '#94A3B8', // Steel helmet
+      L: '#E2E8F0', // Steel highlight
+      F: '#4A2574', // Indigo guard fur
+      M: '#9B236E', // Magenta armor tunic
+      Y: PALETTE.MOUSE_EYE_HEX,
+      P: '#FF8FAB', // Snout
+      W: '#8D5524', // Wooden shield
+      B: '#B0723C', // Shield highlight
+      I: '#CBD5E1', // Shield boss
+    };
+
+    const frames: readonly string[][] = [
+      [
+        '..................',
+        '.....OOOOOOOO.....',
+        '....OSSSSSSSSO....',
+        '...OSLLLLLLLLSO...',
+        '...OSSSSSSSSSSO...',
+        '..OFFFFFFFFFFFFO..',
+        '..OFFYFFFFFYFFPFO.',
+        '..OFFFFFFFFFFPPPO.',
+        '..OMMMMMMMMMMOOO..',
+        '.OMMMMWWBBBBWWO...',
+        '.OMMMMWBIIIIBWO...',
+        '.OMMMMWBBBBBBWO...',
+        '..OMMMWWBBBBWWO...',
+        '..OFFFFOOOOOFO....',
+        '...OFFF....OFFF...',
+        '...OSSO....OSSO...',
+        '...OOOO....OOOO...',
+        '..................',
+      ],
+      [
+        '..................',
+        '..................',
+        '.....OOOOOOOO.....',
+        '....OSSSSSSSSO....',
+        '...OSLLLLLLLLSO...',
+        '...OSSSSSSSSSSO...',
+        '..OFFFFFFFFFFFFO..',
+        '..OFFYFFFFFYFFPFO.',
+        '..OFFFFFFFFFFPPPO.',
+        '..OMMMMMMMMMMOOO..',
+        '.OMMMMWWBBBBWWO...',
+        '.OMMMMWBIIIIBWO...',
+        '.OMMMMWBBBBBBWO...',
+        '..OMMMWWBBBBWWO...',
+        '...OFFFOOOOFO.....',
+        '..OFFFO....OFFFO..',
+        '..OSSOO....OSSOO..',
+        '..OOOOO....OOOOO..',
+      ],
+    ];
+
+    frames.forEach((grid, idx) => {
+      this.drawPixelGrid(ctx, grid, pal, idx * frameW, 0);
+    });
+    this.registerHorizontalFrames(tex, frameCount, frameW, frameH);
+
+    if (!this.anims.exists('mouse_armored_march')) {
+      this.anims.create({
+        key: 'mouse_armored_march',
+        frames: this.anims.generateFrameNumbers('mouse_armored', {
+          frames: [0, 1],
+        }),
+        frameRate: 6,
+        repeat: -1,
+      });
+    }
+  }
+
+  private createMouseCandleSheet(): void {
+    const frameW = 16;
+    const frameH = 18;
+    const frameCount = 2;
+    const surface = this.createCanvas(
+      'mouse_candle',
+      frameW * frameCount,
+      frameH
+    );
+    if (!surface) return;
+    const { tex, ctx } = surface;
+
+    const pal: PixelPalette = {
+      O: '#111629',
+      A: PALETTE.HEAT_AMBER_HEX,
+      Q: PALETTE.HEAT_ORANGE_HEX,
+      G: PALETTE.HEAT_GOLD_HEX,
+      W: '#FFF3D6', // Cream wax candle
+      C: '#DEC094', // Wax drip
+      F: '#6C5CE7',
+      D: '#4B3F72',
+      I: '#FF8FAB',
+      Y: PALETTE.MOUSE_EYE_HEX,
+    };
+
+    const frames: readonly string[][] = [
+      [
+        '.......QA.......',
+        '......QAGQ......',
+        '.......AA.......',
+        '......OWWO......',
+        '......OWCO......',
+        '..OOOOWWWOOOO...',
+        '.OFIIOOWWOIIFO..',
+        '.OFIFFFFFFFFIFO.',
+        '..OFFYFFFFYFFDO.',
+        '..OFFFFFFFFFDDO.',
+        '...OFFFFFFFDIIO.',
+        '..OOFFFFFFFDOOO.',
+        '.ODFFFFFFFFDDO..',
+        '..OODDFFFFDDO...',
+        '....ODD..ODD....',
+        '...OIIO..OIIO...',
+        '...OOOO..OOOO...',
+        '................',
+      ],
+      [
+        '......AQ........',
+        '......QGAQ......',
+        '.......AA.......',
+        '......OWWO......',
+        '......OCWO......',
+        '..OOOOWWWOOOO...',
+        '.OFIIOOWWOIIFO..',
+        '.OFIFFFFFFFFIFO.',
+        '..OFFYFFFFYFFDO.',
+        '..OFFFFFFFFFDDO.',
+        '...OFFFFFFFDIIO.',
+        '..OOFFFFFFFDOOO.',
+        '.ODFFFFFFFFDDO..',
+        '..OODDFFFFDDO...',
+        '...ODD....ODD...',
+        '..OIIO....OIIO..',
+        '..OOOO....OOOO..',
+        '................',
+      ],
+    ];
+
+    frames.forEach((grid, idx) => {
+      this.drawPixelGrid(ctx, grid, pal, idx * frameW, 0);
+    });
+    this.registerHorizontalFrames(tex, frameCount, frameW, frameH);
+
+    if (!this.anims.exists('mouse_candle_run')) {
+      this.anims.create({
+        key: 'mouse_candle_run',
+        frames: this.anims.generateFrameNumbers('mouse_candle', {
+          frames: [0, 1],
+        }),
+        frameRate: 8,
+        repeat: -1,
+      });
+    }
+  }
+
+  private createMouseKingSheet(): void {
+    // 2004 film Mouse King Boss: 36x36 x 3 frames
+    const frameW = 36;
+    const frameH = 36;
+    const frameCount = 3;
+    const surface = this.createCanvas(
+      'mouse_king',
+      frameW * frameCount,
+      frameH
+    );
+    if (!surface) return;
+    const { tex, ctx } = surface;
+
+    const pal: PixelPalette = {
+      O: '#111629',
+      G: PALETTE.HERO_GOLD_HEX, // Tall crooked gold crown
+      g: '#D99B26', // Crown shade
+      R: PALETTE.HERO_CRIMSON_HEX, // Crown ruby
+      F: '#5B4A8A', // Mouse King slate-purple fur
+      f: '#3F3163', // Fur shade
+      P: '#FF7EB3', // Ears & long snout tip
+      Y: PALETTE.MOUSE_EYE_HEX, // Glowing yellow eyes
+      W: '#EAF6FF', // Whiskers & ermine trim
+      C: PALETTE.MOUSE_CAPE_HEX, // Tattered regal crimson-purple cape
+      c: '#6B1035', // Cape dark fold
+      S: '#64748B', // Dark iron saber
+      s: '#E2E8F0', // Saber edge
+    };
+
+    const drawRectOutline = (
+      ox: number,
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      fill: string
+    ): void => {
+      ctx.fillStyle = pal.O;
+      ctx.fillRect(ox + x - 1, y - 1, w + 2, h + 2);
+      ctx.fillStyle = fill;
+      ctx.fillRect(ox + x, y, w, h);
+    };
+
+    for (let f = 0; f < frameCount; f++) {
+      const ox = f * frameW;
+      const bob = f === 1 ? 1 : 0;
+      const capeShift = f === 2 ? -1 : f === 1 ? 1 : 0;
+
+      // 1. Tattered regal crimson-purple cape behind body
+      for (let r = 0; r < 17; r++) {
+        const y = 14 + r + bob;
+        const leftX = 7 - Math.floor(r * 0.25) + capeShift;
+        const w = 18 + Math.floor(r * 0.45);
+        ctx.fillStyle = pal.O;
+        ctx.fillRect(ox + leftX - 1, y, w + 2, 1);
+        for (let px = 0; px < w; px++) {
+          const isTatter = r >= 15 && (px + f) % 3 === 0;
+          if (isTatter) continue;
+          ctx.fillStyle = px < 6 || px > w - 5 ? pal.c : pal.C;
+          ctx.fillRect(ox + leftX + px, y, 1, 1);
+        }
+      }
+      // White ermine cape collar
+      drawRectOutline(ox, 10, 14 + bob, 14, 3, pal.W);
+
+      // 2. Ragged round mouse ears
+      drawRectOutline(ox, 8, 7 + bob, 6, 6, pal.F);
+      ctx.fillStyle = pal.P;
+      ctx.fillRect(ox + 9, 8 + bob, 4, 4);
+
+      drawRectOutline(ox, 20, 7 + bob, 6, 6, pal.F);
+      ctx.fillStyle = pal.P;
+      ctx.fillRect(ox + 21, 8 + bob, 4, 4);
+
+      // 3. Tall crooked multi-point Gold Crown
+      ctx.fillStyle = pal.O;
+      ctx.fillRect(ox + 12, 1 + bob, 11, 7);
+      // 3 crooked crown spikes
+      ctx.fillStyle = pal.G;
+      ctx.fillRect(ox + 12, 2 + bob, 2, 5);
+      ctx.fillRect(ox + 16, 1 + bob, 3, 6);
+      ctx.fillRect(ox + 21, 2 + bob, 2, 5);
+      ctx.fillStyle = pal.g;
+      ctx.fillRect(ox + 12, 6 + bob, 11, 2);
+      ctx.fillStyle = pal.R;
+      ctx.fillRect(ox + 17, 5 + bob, 1, 2);
+
+      // 4. Head + Long Pointed Snout + Fierce Glowing Yellow Eyes + Whiskers
+      drawRectOutline(ox, 12, 9 + bob, 12, 8, pal.F);
+      // Pointed snout stretching right
+      drawRectOutline(ox, 22, 12 + bob, 7, 4, pal.f);
+      ctx.fillStyle = pal.P;
+      ctx.fillRect(ox + 28, 12 + bob, 2, 2); // Pink nose tip
+      // Glowing yellow eyes
+      ctx.fillStyle = pal.Y;
+      ctx.fillRect(ox + 16, 11 + bob, 2, 2);
+      ctx.fillRect(ox + 21, 11 + bob, 2, 2);
+      // Crisp white whiskers
+      ctx.fillStyle = pal.W;
+      ctx.fillRect(ox + 24, 15 + bob, 5, 1);
+      ctx.fillRect(ox + 25, 17 + bob, 4, 1);
+
+      // 5. Royal Armored Torso & Sash
+      drawRectOutline(ox, 11, 17 + bob, 12, 11, pal.f);
+      ctx.fillStyle = pal.F;
+      ctx.fillRect(ox + 13, 18 + bob, 8, 9);
+      ctx.fillStyle = pal.G;
+      ctx.fillRect(ox + 12, 22 + bob, 10, 2); // Gold royal belt
+
+      // 6. Dark Iron Saber / Scepter raised on right side
+      const saberLift = f === 2 ? -2 : f === 1 ? -1 : 0;
+      ctx.fillStyle = pal.O;
+      ctx.fillRect(ox + 28, 8 + saberLift, 4, 14);
+      ctx.fillStyle = pal.S;
+      ctx.fillRect(ox + 29, 9 + saberLift, 2, 10);
+      ctx.fillStyle = pal.s;
+      ctx.fillRect(ox + 30, 9 + saberLift, 1, 9);
+      ctx.fillStyle = pal.G;
+      ctx.fillRect(ox + 27, 19 + saberLift, 5, 2); // Gold crossguard
+
+      // 7. Boots / Stride
+      const stepL = f === 0 ? 0 : f === 2 ? -1 : 1;
+      const stepR = f === 0 ? 0 : f === 2 ? 1 : -1;
+      drawRectOutline(ox, 11, 29 + stepL, 5, 4, pal.f);
+      drawRectOutline(ox, 19, 29 + stepR, 5, 4, pal.f);
+    }
+
+    this.registerHorizontalFrames(tex, frameCount, frameW, frameH);
+
+    if (!this.anims.exists('mouse_king_anim')) {
+      this.anims.create({
+        key: 'mouse_king_anim',
+        frames: this.anims.generateFrameNumbers('mouse_king', {
+          frames: [0, 1, 2],
+        }),
+        frameRate: 6,
+        repeat: -1,
+      });
+    }
+  }
+
+  private createSnowballTextures(): void {
+    const pal: PixelPalette = {
+      O: '#111629',
+      W: '#FFFFFF',
+      B: '#EAF6FF',
+      S: '#CBE6FF',
+      D: '#7EA6D9',
+      C: '#5CEBFF',
+    };
+
+    // Tier 1: 12x12
+    const s1 = this.createCanvas('snowball_1', 12, 12);
+    if (s1) {
+      this.drawPixelGrid(
+        s1.ctx,
+        [
+          '...OOOOOO...',
+          '..OWWWWWBO..',
+          '.OWWWWWWWBO.',
+          'OWWWWWBBBBSO',
+          'OWWWWBBBBBSO',
+          'OBBBBBBSSDSO',
+          'OBBBBBSSSDSO',
+          'OSSBBSSSDDSO',
+          '.OSSSSDDDDO.',
+          '..ODDDDDDO..',
+          '...OOOOOO...',
+          '............',
+        ],
+        pal,
+        0,
+        0
+      );
+      s1.tex.refresh();
+    }
+
+    // Tier 2: 18x18
+    const s2 = this.createCanvas('snowball_2', 18, 18);
+    if (s2) {
+      const r = 8;
+      const cx = 9;
+      const cy = 9;
+      for (let y = 0; y < 18; y++) {
+        for (let x = 0; x < 18; x++) {
+          const dSq = (x - cx + 0.5) ** 2 + (y - cy + 0.5) ** 2;
+          if (dSq <= (r + 0.7) ** 2 && dSq > (r - 0.5) ** 2) {
+            s2.ctx.fillStyle = pal.O;
+            s2.ctx.fillRect(x, y, 1, 1);
+          } else if (dSq <= (r - 0.5) ** 2) {
+            const shade = x + y;
+            let col = pal.B;
+            if (x < 7 && y < 7) col = pal.W;
+            else if (shade > 20) col = pal.D;
+            else if (shade > 16) col = pal.S;
+            if (x === 5 && y === 5) col = pal.W;
+            s2.ctx.fillStyle = col;
+            s2.ctx.fillRect(x, y, 1, 1);
+          }
+        }
+      }
+      s2.tex.refresh();
+    }
+
+    // Tier 3: 26x26 (Giant Snowball with icy crystal core glint)
+    const s3 = this.createCanvas('snowball_3', 26, 26);
+    if (s3) {
+      const r = 11.5;
+      const cx = 13;
+      const cy = 13;
+      for (let y = 0; y < 26; y++) {
+        for (let x = 0; x < 26; x++) {
+          const dSq = (x - cx + 0.5) ** 2 + (y - cy + 0.5) ** 2;
+          if (dSq <= (r + 0.9) ** 2 && dSq > (r - 0.4) ** 2) {
+            s3.ctx.fillStyle = pal.O;
+            s3.ctx.fillRect(x, y, 1, 1);
+          } else if (dSq <= (r - 0.4) ** 2) {
+            const shade = x + y;
+            let col = pal.B;
+            if (x < 10 && y < 10) col = pal.W;
+            else if (shade > 31) col = pal.D;
+            else if (shade > 24) col = pal.S;
+            if ((x === 9 || x === 10) && (y === 8 || y === 15)) col = pal.C;
+            s3.ctx.fillStyle = col;
+            s3.ctx.fillRect(x, y, 1, 1);
+          }
+        }
+      }
+      s3.tex.refresh();
+    }
+  }
+
+  private createSnowWallTexture(): void {
+    const surface = this.createCanvas('snow_wall', 28, 28);
+    if (!surface) return;
+    const { tex, ctx } = surface;
+
+    const pal: PixelPalette = {
+      O: '#111629',
+      G: '#D8FFFF', // Crystal ice spike tips
+      C: '#5CEBFF', // Cyan ice armor
+      I: '#1CC8E8', // Cyan ice shade
+      W: '#FFFFFF',
+      B: '#EAF6FF',
+      S: '#CBE6FF',
+      D: '#7EA6D9',
+    };
+
+    this.drawPixelGrid(
+      ctx,
+      [
+        '....OOO......OO......OOO....',
+        '...OGGGO....OGGO....OGGGO...',
+        '..OGCCGOO..OGCCGO..OOGCCGO..',
+        '.OOCIIICCOOCIIICCOOCIIICCOO.',
+        '.OIIIIIIIIIIIIIIIIIIIIIIIIO.',
+        'OOWWWWWWWWWWWWWWWWWWWWWWWWOO',
+        'OWWWWWWWBBBWWWWWWWWBBBWWWWWO',
+        'OWWBBBBBBBBBBBBBBBBBBBBBBBWO',
+        'OBBBBBSSSOOBBBBBBBBSSSOOBBBO',
+        'OBBBBSSSSSSBBBBBBBBSSSSBBBBO',
+        'OSSSSSSSSSSSSSSSSSSSSSSSSSSO',
+        'OSSSDDDSSSSSSSSSSSSSDDDSSSSO',
+        'OSSSSDDDDDDDDSSDDDDDDDDSSSSO',
+        'OOBBBBBBBBBBBBBBBBBBBBBBBBOO',
+        'OBBWWWWWWBBBBBBBBBBWWWWWWBBO',
+        'OBBBBBSSSSSSBBBBSSSSSSBBBBBO',
+        'OSSSSSSSSSSDDDDDDSSSSSSSSSSO',
+        'OSSSSDDDDDDDDDDDDDDDDDDSSSSO',
+        'ODDDDDDDDDDDDDDDDDDDDDDDDDDO',
+        'OCCCCCCCCCCCCCCCCCCCCCCCCCCO',
+        'OIIIIIIIIIIIIIIIIIIIIIIIIIIO',
+        '.OOOOOOOOOOOOOOOOOOOOOOOOOO.',
+        '............................',
+        '............................',
+        '............................',
+        '............................',
+        '............................',
+        '............................',
+      ],
+      pal,
+      0,
+      3
+    );
+    tex.refresh();
+  }
+
+  private createWaterPuddleSheet(): void {
+    const frameW = 24;
+    const frameH = 20;
+    const frameCount = 2;
+    const surface = this.createCanvas(
+      'water_puddle',
+      frameW * frameCount,
+      frameH
+    );
+    if (!surface) return;
+    const { tex, ctx } = surface;
+
+    const pal: PixelPalette = {
+      O: '#0F3854',
+      B: '#1572A1',
+      L: '#38B6FF',
+      G: '#A8F5FF',
+      W: '#EAF6FF',
+    };
+
+    const frames: readonly string[][] = [
+      [
+        '........................',
+        '......W.........W.......',
+        '.......W.......W........',
+        '........................',
+        '......OOOOOOOOOOOO......',
+        '....OOBBBBBBBBBBBBOO....',
+        '..OOBBBBLLLLLLBBBBBOO...',
+        '.OBBBBLLGGGGGGLLBBBBBO..',
+        'OOBBBLLBBBBBBBBLLBBBBOO.',
+        'OBBBBBBBBBBBBBBBBBBBBBO.',
+        'OBBBBLLLLBBBBBBBBBBBBBO.',
+        'OOBBBLGGLBBBBBBBBBBBBOO.',
+        '.OOBBBBBBBBBBBLLLLBBOO..',
+        '..OOBBBBBBBBBBBBBBBBOO..',
+        '....OOOOOOOOOOOOOOOO....',
+        '........................',
+        '........................',
+        '........................',
+        '........................',
+        '........................',
+      ],
+      [
+        '.......W.......W........',
+        '........W.....W.........',
+        '........................',
+        '........................',
+        '......OOOOOOOOOOOO......',
+        '....OOBBBBBBBBBBBBOO....',
+        '..OOBBBBLLLLLLBBBBBOO...',
+        '.OBBBBBLLLLLLLLBBBBBBO..',
+        'OOBBBBBBBBLLBBBBBBBBBOO.',
+        'OBBBLLGGGGGGLLBBBBBBBBO.',
+        'OBBBBBBBBBBBBBBBBBBBBBO.',
+        'OOBBBBBBBBBLLLLBBBBBOO..',
+        '.OOBBBBBBBBLGGLBBBBBOO..',
+        '..OOBBBBBBBBBBBBBBBBOO..',
+        '....OOOOOOOOOOOOOOOO....',
+        '........................',
+        '........................',
+        '........................',
+        '........................',
+        '........................',
+      ],
+    ];
+
+    frames.forEach((grid, idx) => {
+      this.drawPixelGrid(ctx, grid, pal, idx * frameW, 2);
+    });
+    this.registerHorizontalFrames(tex, frameCount, frameW, frameH);
+
+    if (!this.anims.exists('puddle_steam')) {
+      this.anims.create({
+        key: 'puddle_steam',
+        frames: this.anims.generateFrameNumbers('water_puddle', {
+          frames: [0, 1],
+        }),
+        frameRate: 5,
+        repeat: -1,
+      });
+    }
+  }
+
+  private createBossLanternSheet(): void {
+    const frameW = 12;
+    const frameH = 14;
+    const frameCount = 2;
+    const surface = this.createCanvas(
+      'boss_lantern',
+      frameW * frameCount,
+      frameH
+    );
+    if (!surface) return;
+    const { tex, ctx } = surface;
+
+    const pal: PixelPalette = {
+      O: '#111629',
+      I: '#475569',
+      A: PALETTE.HEAT_AMBER_HEX,
+      F: PALETTE.HEAT_ORANGE_HEX,
+      Y: '#FFF7D6',
+    };
+
+    const frames: readonly string[][] = [
+      [
+        '....OOOO....',
+        '...OIIIIO...',
+        '..OOOOOOOO..',
+        '..OIFAAFOO..',
+        '..OIAYYAIO..',
+        '..OIFAAFOO..',
+        '..OIFAAFOO..',
+        '..OOOOOOOO..',
+        '...OIIIIO...',
+        '....OOOO....',
+        '............',
+        '............',
+        '............',
+        '............',
+      ],
+      [
+        '....OOOO....',
+        '...OIIIIO...',
+        '..OOOOOOOO..',
+        '..OIAAFFOO..',
+        '..OIFYYAIO..',
+        '..OIAYYAIO..',
+        '..OIAAFFOO..',
+        '..OOOOOOOO..',
+        '...OIIIIO...',
+        '....OOOO....',
+        '............',
+        '............',
+        '............',
+        '............',
+      ],
+    ];
+
+    frames.forEach((grid, idx) => {
+      this.drawPixelGrid(ctx, grid, pal, idx * frameW, 2);
+    });
+    this.registerHorizontalFrames(tex, frameCount, frameW, frameH);
+
+    if (!this.anims.exists('boss_lantern_burn')) {
+      this.anims.create({
+        key: 'boss_lantern_burn',
+        frames: this.anims.generateFrameNumbers('boss_lantern', {
+          frames: [0, 1],
+        }),
+        frameRate: 8,
+        repeat: -1,
+      });
+    }
+  }
+
+  private createXpGemTextures(): void {
+    const cyan = this.createCanvas('xp_gem_cyan', 8, 10);
+    if (cyan) {
+      this.drawPixelGrid(
+        cyan.ctx,
+        [
+          '...OO...',
+          '..OWBO..',
+          '.OWCBBO.',
+          'OWCCCCBO',
+          'OBCCCCBO',
+          'OBCCCCBO',
+          '.OBCCBO.',
+          '..OBBO..',
+          '...OO...',
+          '........',
+        ],
+        {
+          O: '#111629',
+          W: '#FFFFFF',
+          B: '#A8F5FF',
+          C: '#38E8FF',
+        },
+        0,
+        0
+      );
+      cyan.tex.refresh();
+    }
+
+    const gold = this.createCanvas('xp_gem_gold', 10, 12);
+    if (gold) {
+      this.drawPixelGrid(
+        gold.ctx,
+        [
+          '....OO....',
+          '...OWYO...',
+          '..OWYYYO..',
+          '.OWGGGGYO.',
+          'OWGGGGGGYO',
+          'OYGGGGGGYO',
+          'OYGGGGGGYO',
+          '.OYGGGGYO.',
+          '..OYGGYO..',
+          '...OYYO...',
+          '....OO....',
+          '..........',
+        ],
+        {
+          O: '#111629',
+          W: '#FFFFFF',
+          Y: '#FFF7D6',
+          G: PALETTE.HERO_GOLD_HEX,
+        },
+        0,
+        0
+      );
+      gold.tex.refresh();
     }
   }
 
@@ -1376,6 +2196,48 @@ export class BootScene extends Phaser.Scene {
       shadow.ctx.fillRect(1, 1, 12, 3);
       shadow.ctx.fillRect(3, 4, 8, 1);
       shadow.tex.refresh();
+    }
+
+    // 28x8 large boss pixel ground shadow
+    const shadowLg = this.createCanvas('px_shadow_lg', 28, 8);
+    if (shadowLg) {
+      shadowLg.ctx.fillStyle = 'rgba(13, 18, 36, 0.56)';
+      shadowLg.ctx.fillRect(6, 0, 16, 1);
+      shadowLg.ctx.fillRect(3, 1, 22, 1);
+      shadowLg.ctx.fillRect(1, 2, 26, 4);
+      shadowLg.ctx.fillRect(3, 6, 22, 1);
+      shadowLg.ctx.fillRect(6, 7, 16, 1);
+      shadowLg.tex.refresh();
+    }
+
+    // 3x3 gold impact spark
+    const gold = this.createCanvas('px_gold', 3, 3);
+    if (gold) {
+      gold.ctx.fillStyle = PALETTE.HERO_GOLD_HEX;
+      gold.ctx.fillRect(0, 0, 3, 3);
+      gold.ctx.fillStyle = PALETTE.WHITE_HEX;
+      gold.ctx.fillRect(1, 1, 1, 1);
+      gold.tex.refresh();
+    }
+
+    // 2x2 steam puff
+    const steam = this.createCanvas('px_steam', 2, 2);
+    if (steam) {
+      steam.ctx.fillStyle = '#D8ECFC';
+      steam.ctx.fillRect(0, 0, 2, 2);
+      steam.ctx.fillStyle = PALETTE.WHITE_HEX;
+      steam.ctx.fillRect(0, 0, 1, 1);
+      steam.tex.refresh();
+    }
+
+    // 2x2 purple hit spark
+    const purple = this.createCanvas('px_purple', 2, 2);
+    if (purple) {
+      purple.ctx.fillStyle = PALETTE.MOUSE_PURPLE_HEX;
+      purple.ctx.fillRect(0, 0, 2, 2);
+      purple.ctx.fillStyle = '#FF8FAB';
+      purple.ctx.fillRect(0, 0, 1, 1);
+      purple.tex.refresh();
     }
   }
 }

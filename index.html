@@ -92,7 +92,7 @@
         letter-spacing: 0.04em;
       }
 
-      /* Top HUD Row: Left Vitals + Center Timer */
+      /* Top HUD Row */
       .hud-main-top {
         position: relative;
         display: flex;
@@ -113,7 +113,7 @@
         display: flex;
         flex-direction: column;
         gap: 7px;
-        min-width: 214px;
+        min-width: 224px;
       }
 
       .vital-row {
@@ -154,9 +154,29 @@
       }
 
       .vital-fill.snow-fill {
-        width: 35%;
+        width: 40%;
         background: #7cebff;
         border-top: 2px solid #d8ffff;
+      }
+
+      @keyframes snowReadyPulse {
+        0%,
+        100% {
+          box-shadow: inset 0 0 0 1px #ffd166;
+          filter: brightness(1);
+        }
+        50% {
+          box-shadow: inset 0 0 0 2px #38e8ff;
+          filter: brightness(1.25);
+        }
+      }
+
+      .vital-track.snow-ready {
+        animation: snowReadyPulse 0.55s steps(2) infinite;
+      }
+
+      .vital-track.snow-ready .snow-fill {
+        background: linear-gradient(90deg, #38e8ff 0%, #ffd166 100%);
       }
 
       .vital-value {
@@ -170,7 +190,7 @@
         text-shadow: 1px 1px 0 #0b0f1e, -1px -1px 0 #0b0f1e;
       }
 
-      /* 3. Top-Center Timer & Terrain Strip */
+      /* 3. Top-Center Timer, Terrain Strip & Boss HP Bar */
       .center-hud {
         position: absolute;
         left: 50%;
@@ -224,7 +244,122 @@
         color: #ffd166;
       }
 
-      /* 4. Retro ARENA RESET! Toast */
+      .boss-bar-wrap {
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        width: 280px;
+        padding: 6px 8px;
+        margin-top: 2px;
+        box-shadow: 2px 2px 0 #0b0f1e, inset 0 0 0 2px #a8184b;
+      }
+
+      .boss-bar-wrap.visible {
+        display: flex;
+      }
+
+      .boss-bar-title {
+        font-size: 8px;
+        color: #ffd166;
+        text-shadow: 2px 2px 0 #0b0f1e;
+      }
+
+      .boss-bar-track {
+        width: 100%;
+        height: 12px;
+        background: #0b0f1e;
+        border: 2px solid #0b0f1e;
+      }
+
+      .boss-bar-fill {
+        height: 100%;
+        width: 100%;
+        background: linear-gradient(90deg, #a8184b 0%, #ff2e54 100%);
+        border-top: 2px solid #ff8fab;
+        transition: width 0.08s linear;
+      }
+
+      /* 4. Top-Right Kill Counter + Mute Button */
+      .top-right-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .kills-panel {
+        padding: 8px 11px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 9px;
+        color: #ffd166;
+        text-shadow: 2px 2px 0 #0b0f1e;
+      }
+
+      .kills-value {
+        color: #ffffff;
+      }
+
+      .mute-btn {
+        pointer-events: auto;
+        cursor: pointer;
+        background: rgba(19, 24, 43, 0.94);
+        border: 2px solid #0b0f1e;
+        box-shadow: 2px 2px 0 #0b0f1e, inset 0 0 0 2px #364572;
+        color: #5cebff;
+        font-family: 'Press Start 2P', monospace;
+        font-size: 8px;
+        padding: 7px 9px;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        text-shadow: 1px 1px 0 #0b0f1e;
+      }
+
+      .mute-btn:hover {
+        filter: brightness(1.18);
+      }
+
+      .mute-btn.muted {
+        color: #ff6b8b;
+        box-shadow: 2px 2px 0 #0b0f1e, inset 0 0 0 2px #ff2e54;
+      }
+
+      /* 5. Retro Boss Warning & Restart Toasts */
+      @keyframes bossWarnFlash {
+        0%,
+        100% {
+          border-color: #ffd166;
+          color: #ffd166;
+        }
+        50% {
+          border-color: #ff2e54;
+          color: #ffffff;
+        }
+      }
+
+      .boss-warning {
+        display: none;
+        position: absolute;
+        top: 104px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(19, 24, 43, 0.96);
+        border: 3px solid #ff2e54;
+        box-shadow: 4px 4px 0 #0b0f1e;
+        padding: 10px 18px;
+        font-size: 11px;
+        text-align: center;
+        text-shadow: 2px 2px 0 #0b0f1e;
+        animation: bossWarnFlash 0.35s steps(2) infinite;
+        z-index: 20;
+      }
+
+      .boss-warning.visible {
+        display: block;
+      }
+
       .restart-toast {
         position: absolute;
         top: 86px;
@@ -245,7 +380,7 @@
         opacity: 1;
       }
 
-      /* 5. Bottom-Left Compact Keycap Bar */
+      /* 6. Bottom-Left Compact Keycap Bar */
       .hud-bottom {
         display: flex;
         align-items: flex-end;
@@ -279,9 +414,391 @@
         font-size: 8px;
       }
 
+      /* 7. Start Screen with 3-Panel Storyteller Pixel Comic */
+      .modal-scrim {
+        display: none;
+        position: absolute;
+        inset: 0;
+        pointer-events: auto;
+        background: rgba(11, 15, 30, 0.74);
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        z-index: 35;
+      }
+
+      .modal-scrim.visible {
+        display: flex;
+      }
+
+      .start-modal {
+        background: #13182b;
+        border: 3px solid #0b0f1e;
+        box-shadow: 6px 6px 0 #0b0f1e, inset 0 0 0 3px #38e8ff;
+        max-width: 780px;
+        width: 100%;
+        padding: 18px 20px 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .start-header-row {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .start-subtitle {
+        font-size: 9px;
+        color: #5cebff;
+        text-shadow: 2px 2px 0 #0b0f1e;
+      }
+
+      .lang-switcher {
+        display: inline-flex;
+        gap: 4px;
+      }
+
+      .lang-btn {
+        cursor: pointer;
+        font-family: 'Press Start 2P', monospace;
+        font-size: 8px;
+        padding: 6px 8px;
+        background: #0e1324;
+        color: #cbe6ff;
+        border: 2px solid #0b0f1e;
+        box-shadow: 2px 2px 0 #0b0f1e;
+      }
+
+      .lang-btn.active {
+        background: #ffd166;
+        color: #111629;
+      }
+
+      .start-title {
+        font-size: 18px;
+        line-height: 1.35;
+        text-align: center;
+        color: #ffd166;
+        text-shadow: 3px 3px 0 #0b0f1e, 0 0 0 #0b0f1e;
+      }
+
+      .comic-strip {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+
+      .comic-panel {
+        background: #0e1324;
+        border: 2px solid #0b0f1e;
+        box-shadow: 3px 3px 0 #0b0f1e, inset 0 0 0 2px #364572;
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .comic-art {
+        width: 100%;
+        aspect-ratio: 3 / 2;
+        background: #192138;
+        border: 2px solid #0b0f1e;
+        overflow: hidden;
+      }
+
+      .comic-art svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      .comic-caption {
+        font-size: 7.5px;
+        line-height: 1.5;
+        text-align: center;
+        color: #eaf6ff;
+        text-shadow: 1px 1px 0 #0b0f1e;
+      }
+
+      .start-footer-row {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+
+      .best-record-bar {
+        display: flex;
+        gap: 14px;
+        padding: 8px 12px;
+        background: #0e1324;
+        border: 2px solid #273256;
+        font-size: 8px;
+      }
+
+      .best-item {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        color: #7ea6d9;
+      }
+
+      .best-item strong {
+        font-size: 10px;
+        color: #ffd166;
+      }
+
+      .pixel-cta-btn {
+        cursor: pointer;
+        font-family: 'Press Start 2P', monospace;
+        font-size: 13px;
+        padding: 13px 26px;
+        background: #ff2e54;
+        color: #ffffff;
+        border: 3px solid #0b0f1e;
+        box-shadow: 4px 4px 0 #0b0f1e, inset 0 0 0 2px #ffd166;
+        text-shadow: 2px 2px 0 #0b0f1e;
+        transition: transform 0.08s steps(2);
+      }
+
+      .pixel-cta-btn:hover {
+        filter: brightness(1.12);
+        transform: translate(-1px, -1px);
+      }
+
+      .pixel-cta-btn:active {
+        transform: translate(2px, 2px);
+        box-shadow: 2px 2px 0 #0b0f1e, inset 0 0 0 2px #ffd166;
+      }
+
+      /* 8. 3-Card Level-Up Modal */
+      .levelup-modal {
+        background: #13182b;
+        border: 3px solid #0b0f1e;
+        box-shadow: 6px 6px 0 #0b0f1e, inset 0 0 0 3px #ffd166;
+        max-width: 780px;
+        width: 100%;
+        padding: 18px 18px 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .levelup-title {
+        font-size: 18px;
+        color: #ffd166;
+        text-shadow: 3px 3px 0 #0b0f1e;
+      }
+
+      .levelup-sub {
+        font-size: 8px;
+        color: #5cebff;
+        text-shadow: 1px 1px 0 #0b0f1e;
+      }
+
+      .upgrade-cards-grid {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+
+      .upgrade-card {
+        cursor: pointer;
+        text-align: left;
+        font-family: 'Press Start 2P', monospace;
+        background: #0e1324;
+        color: #eaf6ff;
+        border: 3px solid #0b0f1e;
+        box-shadow: 4px 4px 0 #0b0f1e, inset 0 0 0 2px var(--accent, #38e8ff);
+        padding: 12px 10px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 10px;
+        min-height: 196px;
+        transition: transform 0.08s steps(2), background-color 0.08s;
+      }
+
+      .upgrade-card:hover {
+        background: #1a2442;
+        transform: translateY(-3px);
+      }
+
+      .upgrade-card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+      }
+
+      .upgrade-key {
+        background: #ffd166;
+        color: #111629;
+        border: 2px solid #0b0f1e;
+        padding: 3px 6px;
+        font-size: 8px;
+      }
+
+      .upgrade-lv {
+        font-size: 7px;
+        color: var(--accent, #5cebff);
+        text-shadow: 1px 1px 0 #0b0f1e;
+      }
+
+      .upgrade-icon-box {
+        width: 48px;
+        height: 48px;
+        margin: 2px auto;
+        padding: 6px;
+        background: #192138;
+        border: 2px solid #0b0f1e;
+        box-shadow: inset 0 0 0 2px var(--accent, #38e8ff);
+      }
+
+      .upgrade-icon-box svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      .upgrade-name {
+        font-size: 9px;
+        line-height: 1.4;
+        color: #ffd166;
+        text-align: center;
+        text-shadow: 1px 1px 0 #0b0f1e;
+      }
+
+      .upgrade-desc {
+        font-size: 7px;
+        line-height: 1.55;
+        color: #cbe6ff;
+        text-align: center;
+      }
+
+      .upgrade-pick-hint {
+        font-size: 6.5px;
+        color: #7ea6d9;
+        text-align: center;
+      }
+
+      /* 9. Enhanced Victory / Game Over Modal */
+      .end-overlay {
+        display: none;
+        position: absolute;
+        inset: 0;
+        pointer-events: auto;
+        background: rgba(11, 15, 30, 0.8);
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        z-index: 40;
+      }
+
+      .end-overlay.visible {
+        display: flex;
+      }
+
+      .end-modal {
+        background: #13182b;
+        border: 3px solid #0b0f1e;
+        box-shadow: 6px 6px 0 #0b0f1e, inset 0 0 0 3px #ffd166;
+        padding: 22px 26px;
+        min-width: 340px;
+        max-width: 460px;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+        text-align: center;
+      }
+
+      .end-overlay[data-kind='gameover'] .end-modal {
+        box-shadow: 6px 6px 0 #0b0f1e, inset 0 0 0 3px #ff2e54;
+      }
+
+      .end-title {
+        font-size: 22px;
+        color: #ffd166;
+        text-shadow: 3px 3px 0 #0b0f1e;
+      }
+
+      .end-overlay[data-kind='gameover'] .end-title {
+        color: #ff2e54;
+      }
+
+      @keyframes newRecordFlash {
+        0%,
+        100% {
+          background: #ffd166;
+          color: #111629;
+        }
+        50% {
+          background: #38e8ff;
+          color: #111629;
+        }
+      }
+
+      .new-record-badge {
+        display: none;
+        padding: 5px 10px;
+        border: 2px solid #0b0f1e;
+        box-shadow: 2px 2px 0 #0b0f1e;
+        font-size: 9px;
+        animation: newRecordFlash 0.55s steps(2) infinite;
+      }
+
+      .new-record-badge.visible {
+        display: inline-block;
+      }
+
+      .end-stats {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        padding: 12px 14px;
+        background: #0e1324;
+        border: 2px solid #273256;
+        font-size: 8.5px;
+      }
+
+      .end-stat-row {
+        display: flex;
+        justify-content: space-between;
+        color: #cbe6ff;
+      }
+
+      .end-stat-row strong {
+        color: #ffffff;
+      }
+
+      .end-stat-row.score-row {
+        border-top: 2px solid #273256;
+        padding-top: 8px;
+        color: #ffd166;
+      }
+
+      .end-stat-row.score-row strong {
+        color: #ffd166;
+      }
+
       @media (max-width: 720px) {
         .vitals-panel {
-          min-width: 164px;
+          min-width: 168px;
           padding: 6px 8px;
         }
         .timer-text {
@@ -291,6 +808,13 @@
           font-size: 7px;
           padding: 4px 7px;
         }
+        .boss-bar-wrap {
+          width: 210px;
+        }
+        .kills-panel {
+          font-size: 8px;
+          padding: 6px 8px;
+        }
         .controls-bar {
           gap: 8px;
           font-size: 7px;
@@ -299,6 +823,16 @@
         .kbd {
           font-size: 7px;
           padding: 2px 4px;
+        }
+        .comic-strip,
+        .upgrade-cards-grid {
+          grid-template-columns: 1fr;
+        }
+        .start-title {
+          font-size: 13px;
+        }
+        .upgrade-card {
+          min-height: 0;
         }
       }
     </style>
@@ -326,9 +860,9 @@
                 <span class="vital-label snow-label" id="hud-snow-label"
                   >SNOW</span
                 >
-                <div class="vital-track">
+                <div class="vital-track" id="hud-snow-track">
                   <div class="vital-fill snow-fill" id="hud-snow-fill"></div>
-                  <div class="vital-value" id="hud-snow-value">35%</div>
+                  <div class="vital-value" id="hud-snow-value">40%</div>
                 </div>
               </div>
             </div>
@@ -343,10 +877,37 @@
                 <span class="terrain-swatch" id="hud-terrain-swatch"></span>
                 <span id="hud-terrain-label">MOONLIT SNOW</span>
               </div>
+              <div class="pixel-panel boss-bar-wrap" id="hud-boss-wrap">
+                <div class="boss-bar-title" id="hud-boss-title">
+                  THE MOUSE KING
+                </div>
+                <div class="boss-bar-track">
+                  <div class="boss-bar-fill" id="hud-boss-fill"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="top-right-group">
+              <div class="pixel-panel kills-panel">
+                <span id="hud-kills-label">KILLS</span>
+                <span class="kills-value" id="hud-kills-value">000</span>
+              </div>
+              <button
+                type="button"
+                class="mute-btn"
+                id="hud-mute-btn"
+                title="Toggle Audio [M]"
+              >
+                <span class="kbd">M</span>
+                <span id="hud-mute-icon">SFX ON</span>
+              </button>
             </div>
           </div>
         </div>
 
+        <div class="boss-warning" id="hud-boss-warning">
+          WARNING! THE MOUSE KING ARRIVES!
+        </div>
         <div class="restart-toast" id="hud-restart-toast">ARENA RESET!</div>
 
         <div class="hud-bottom">
@@ -363,6 +924,187 @@
               <span class="kbd">R</span>
               <span id="hud-restart-hint">RESTART</span>
             </span>
+          </div>
+        </div>
+
+        <!-- Start Screen Overlay with 3-Panel Pixel Comic -->
+        <div class="modal-scrim" id="hud-start-overlay">
+          <div class="start-modal">
+            <div class="start-header-row">
+              <div class="start-subtitle" id="start-subtitle">
+                SNOW DECIDES EVERYTHING
+              </div>
+              <div class="lang-switcher" id="start-lang-switcher">
+                <button type="button" class="lang-btn" data-lang="KK">KK</button>
+                <button type="button" class="lang-btn" data-lang="RU">RU</button>
+                <button type="button" class="lang-btn active" data-lang="EN">
+                  EN
+                </button>
+              </div>
+            </div>
+
+            <h1 class="start-title" id="start-title">
+              NUTCRACKER: SNOWSTORM SURVIVORS
+            </h1>
+
+            <div class="comic-strip">
+              <div class="comic-panel">
+                <div class="comic-art">
+                  <!-- Panel 1: Midnight Clock Tower -->
+                  <svg viewBox="0 0 48 32" shape-rendering="crispEdges">
+                    <rect width="48" height="32" fill="#182242" />
+                    <rect x="4" y="4" width="1" height="1" fill="#EAF6FF" />
+                    <rect x="11" y="7" width="1" height="1" fill="#FFD166" />
+                    <rect x="37" y="5" width="2" height="2" fill="#EAF6FF" />
+                    <rect x="41" y="9" width="1" height="1" fill="#5CEBFF" />
+                    <rect x="0" y="25" width="48" height="7" fill="#CBE6FF" />
+                    <rect x="0" y="25" width="48" height="2" fill="#EAF6FF" />
+                    <rect x="17" y="9" width="14" height="18" fill="#111629" />
+                    <rect x="18" y="10" width="12" height="16" fill="#2F406B" />
+                    <rect x="20" y="4" width="8" height="6" fill="#111629" />
+                    <rect x="21" y="5" width="6" height="4" fill="#FF2E54" />
+                    <rect x="23" y="2" width="2" height="3" fill="#FFD166" />
+                    <rect x="19" y="11" width="10" height="10" fill="#111629" />
+                    <rect x="20" y="12" width="8" height="8" fill="#FFF7D6" />
+                    <rect x="23" y="13" width="2" height="4" fill="#111629" />
+                    <rect x="24" y="15" width="3" height="2" fill="#FF2E54" />
+                    <rect x="22" y="22" width="4" height="4" fill="#FFD166" />
+                    <rect x="6" y="16" width="6" height="9" fill="#1F8A7B" />
+                    <rect x="7" y="16" width="4" height="2" fill="#EAF6FF" />
+                    <rect x="36" y="17" width="6" height="8" fill="#1F8A7B" />
+                    <rect x="37" y="17" width="4" height="2" fill="#EAF6FF" />
+                  </svg>
+                </div>
+                <div class="comic-caption" id="comic-cap-1">
+                  1. MIDNIGHT CHIMES!
+                </div>
+              </div>
+
+              <div class="comic-panel">
+                <div class="comic-art">
+                  <!-- Panel 2: Mouse King Steals the Star -->
+                  <svg viewBox="0 0 48 32" shape-rendering="crispEdges">
+                    <rect width="48" height="32" fill="#22193B" />
+                    <rect x="5" y="5" width="1" height="1" fill="#FFE66D" />
+                    <rect x="14" y="3" width="1" height="1" fill="#EAF6FF" />
+                    <rect x="0" y="25" width="48" height="7" fill="#445B8F" />
+                    <rect x="13" y="14" width="16" height="12" fill="#A8184B" />
+                    <rect x="18" y="10" width="10" height="8" fill="#5B4A8A" />
+                    <rect x="16" y="7" width="4" height="4" fill="#FF7EB3" />
+                    <rect x="25" y="7" width="4" height="4" fill="#FF7EB3" />
+                    <rect x="19" y="4" width="8" height="4" fill="#FFD166" />
+                    <rect x="19" y="2" width="2" height="3" fill="#FFD166" />
+                    <rect x="22" y="1" width="2" height="4" fill="#FFD166" />
+                    <rect x="25" y="2" width="2" height="3" fill="#FFD166" />
+                    <rect x="23" y="12" width="2" height="2" fill="#FFE66D" />
+                    <rect x="27" y="12" width="2" height="2" fill="#FFE66D" />
+                    <rect x="33" y="8" width="6" height="6" fill="#FFD166" />
+                    <rect x="35" y="6" width="2" height="10" fill="#FFD166" />
+                    <rect x="31" y="10" width="10" height="2" fill="#FFD166" />
+                    <rect x="35" y="10" width="2" height="2" fill="#FFFFFF" />
+                    <rect x="6" y="18" width="6" height="1" fill="#FF2E54" />
+                    <rect x="4" y="21" width="7" height="1" fill="#FFD166" />
+                  </svg>
+                </div>
+                <div class="comic-caption" id="comic-cap-2">
+                  2. MOUSE KING STEALS THE STAR!
+                </div>
+              </div>
+
+              <div class="comic-panel">
+                <div class="comic-art">
+                  <!-- Panel 3: Nutcracker Rolls Out -->
+                  <svg viewBox="0 0 48 32" shape-rendering="crispEdges">
+                    <rect width="48" height="32" fill="#192138" />
+                    <rect x="0" y="24" width="48" height="8" fill="#1CC8E8" />
+                    <rect x="0" y="24" width="48" height="2" fill="#D8FFFF" />
+                    <rect x="7" y="6" width="12" height="4" fill="#1A233E" />
+                    <rect x="9" y="9" width="8" height="2" fill="#FFD166" />
+                    <rect x="11" y="4" width="4" height="2" fill="#FF2E54" />
+                    <rect x="9" y="11" width="8" height="4" fill="#FFE0BC" />
+                    <rect x="11" y="13" width="5" height="2" fill="#FFFFFF" />
+                    <rect x="9" y="15" width="8" height="7" fill="#FF2E54" />
+                    <rect x="10" y="17" width="6" height="1" fill="#FFD166" />
+                    <rect x="10" y="22" width="3" height="3" fill="#161D33" />
+                    <rect x="14" y="22" width="3" height="3" fill="#161D33" />
+                    <rect x="24" y="11" width="14" height="14" fill="#111629" />
+                    <rect x="25" y="12" width="12" height="12" fill="#CBE6FF" />
+                    <rect x="26" y="13" width="6" height="6" fill="#EAF6FF" />
+                    <rect x="27" y="13" width="3" height="2" fill="#FFFFFF" />
+                    <rect x="2" y="16" width="4" height="1" fill="#5CEBFF" />
+                    <rect x="3" y="20" width="4" height="1" fill="#FFFFFF" />
+                  </svg>
+                </div>
+                <div class="comic-caption" id="comic-cap-3">
+                  3. NUTCRACKER ROLLS OUT!
+                </div>
+              </div>
+            </div>
+
+            <div class="start-footer-row">
+              <div class="best-record-bar">
+                <div class="best-item">
+                  <span id="start-best-score-label">BEST SCORE</span>
+                  <strong id="start-best-score">0</strong>
+                </div>
+                <div class="best-item">
+                  <span id="start-best-time-label">BEST TIME</span>
+                  <strong id="start-best-time">00:00</strong>
+                </div>
+              </div>
+
+              <button type="button" class="pixel-cta-btn" id="start-play-btn">
+                PLAY
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3-Card Level-Up Upgrade Modal -->
+        <div class="modal-scrim" id="hud-levelup-overlay">
+          <div class="levelup-modal">
+            <div class="levelup-title" id="levelup-title">LEVEL UP!</div>
+            <div class="levelup-sub" id="levelup-sub">
+              CHOOSE AN UPGRADE [1 / 2 / 3]
+            </div>
+            <div class="upgrade-cards-grid" id="levelup-cards-grid"></div>
+          </div>
+        </div>
+
+        <!-- Enhanced Victory / Game Over Modal -->
+        <div class="end-overlay" id="hud-end-overlay" data-kind="victory">
+          <div class="end-modal">
+            <div class="end-title" id="hud-end-title">VICTORY!</div>
+            <div class="new-record-badge" id="hud-new-record">NEW RECORD!</div>
+            <div class="end-stats">
+              <div class="end-stat-row">
+                <span id="hud-end-time-label">SURVIVAL TIME</span>
+                <strong id="hud-end-time">00:00</strong>
+              </div>
+              <div class="end-stat-row">
+                <span id="hud-end-kills-label">MICE DEFEATED</span>
+                <strong id="hud-end-kills">0</strong>
+              </div>
+              <div class="end-stat-row">
+                <span id="hud-end-rams-label">SNOW-RAMS</span>
+                <strong id="hud-end-rams">0</strong>
+              </div>
+              <div class="end-stat-row">
+                <span id="hud-end-level-label">LEVEL</span>
+                <strong id="hud-end-level">1</strong>
+              </div>
+              <div class="end-stat-row score-row">
+                <span id="hud-end-score-label">FINAL SCORE</span>
+                <strong id="hud-end-score">0</strong>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="pixel-cta-btn"
+              id="hud-end-play-again"
+            >
+              PLAY AGAIN [R]
+            </button>
           </div>
         </div>
       </div>

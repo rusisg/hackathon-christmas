@@ -1,6 +1,6 @@
 /**
  * Core 16-bit Pixel Art "Magical Winter Night" palette & gameplay tuning
- * for Nutcracker: Snowstorm Survivors.
+ * for Nutcracker: Snowstorm Survivors (Milestone 2).
  */
 
 export const WORLD_WIDTH = 1600;
@@ -8,6 +8,9 @@ export const WORLD_HEIGHT = 1600;
 export const TILE_SIZE = 16;
 export const ARENA_PADDING = 48; // 3 tiles border
 export const RUN_DURATION_SECONDS = 240; // 04:00 target session
+export const BOSS_SPAWN_AT_REMAINING = 30; // 00:30 remaining
+export const ENEMY_CAP = 85;
+export const PUDDLE_REFREEZE_SECONDS = 1.5;
 
 export const PALETTE = {
   NIGHT_VOID: 0x192138,
@@ -51,13 +54,21 @@ export const PALETTE = {
   COBBLE_MELTED: 0x1c2236,
   COBBLE_MELTED_HEX: '#1C2236',
 
-  // Nutcracker hero
+  // Nutcracker hero (2004 film palette)
   HERO_CRIMSON: 0xff2e54,
   HERO_CRIMSON_HEX: '#FF2E54',
   HERO_GOLD: 0xffd166,
   HERO_GOLD_HEX: '#FFD166',
   HERO_SCARF: 0x38e8ff,
   HERO_SCARF_HEX: '#38E8FF',
+
+  // Mouse Army & Boss
+  MOUSE_PURPLE: 0x6c5ce7,
+  MOUSE_PURPLE_HEX: '#6C5CE7',
+  MOUSE_CAPE: 0xa8184b,
+  MOUSE_CAPE_HEX: '#A8184B',
+  MOUSE_EYE: 0xffe66d,
+  MOUSE_EYE_HEX: '#FFE66D',
 
   // Festive Christmas lights
   LIGHT_RED: '#FF2E54',
@@ -81,6 +92,16 @@ export const PLAYER_CONFIG = {
   SPAWN_X: 800,
   SPAWN_Y: 800,
 
-  SNOW_FILL_RATE: 26, // % per second while moving in deep snow
+  MAX_HP: 100,
+  INVULN_DURATION: 0.6,
+
+  SNOW_FILL_RATE: 28, // % per second while moving in deep snow
   SNOW_MELT_RATE: 22, // % per second while standing in heat zones
+
+  RAM_COST: 50,
+  RAM_COOLDOWN: 0.8,
+  RAM_BUILD_DELAY: 0.09,
+  RAM_SPEED: 245,
+  RAM_MAX_RANGE: 240,
+  ICE_SNOWBALL_DMG_MULT: 1.4,
 } as const;

@@ -1,11 +1,33 @@
 /**
- * Procedural Web Audio API synthesizer for bouncy Toybox SFX.
- * Zero external audio files required; auto-unlocks cleanly on first user input.
+ * Procedural Web Audio API synthesizer for bouncy 16-bit Toybox SFX
+ * + lightweight Tchaikovsky-inspired Nutcracker March chiptune loop.
  */
 export class AudioManager {
   private ctx: AudioContext | null = null;
   private muted = false;
+  private bgmPlaying = false;
+  private bgmIntervalId: number | null = null;
+  private bgmStep = 0;
+
   private lastIceSoundAt = 0;
+  private lastEnemyHitAt = 0;
+  private lastGemSoundAt = 0;
+  private lastMeltSoundAt = 0;
+
+  // Cheerful 16-bit Nutcracker March inspired 32-step eighth-note loop (Hz, 0 = rest)
+  private readonly leadNotes: readonly number[] = [
+    392.0, 0, 392.0, 392.0, 493.88, 0, 392.0, 0,
+    587.33, 523.25, 493.88, 440.0, 392.0, 0, 293.66, 0,
+    329.63, 0, 392.0, 0, 440.0, 493.88, 523.25, 0,
+    587.33, 0, 659.25, 0, 587.33, 493.88, 440.0, 0,
+  ];
+
+  private readonly bassNotes: readonly number[] = [
+    196.0, 0, 146.83, 0, 196.0, 0, 146.83, 0,
+    196.0, 0, 164.81, 0, 196.0, 0, 146.83, 0,
+    130.81, 0, 196.0, 0, 146.83, 0, 196.0, 0,
+    146.83, 0, 130.81, 0, 146.83, 0, 146.83, 0,
+  ];
 
   constructor() {
     const unlock = (): void => {
@@ -34,10 +56,95 @@ export class AudioManager {
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
+    if (muted) {
+      this.clearBgmTimer();
+    } else if (this.bgmPlaying) {
+      this.startBgmTimer();
+    }
+  }
+
+  public toggleMute(): boolean {
+    this.setMuted(!this.muted);
+    return this.muted;
   }
 
   public isMuted(): boolean {
     return this.muted;
+  }
+
+  public startBgm(): void {
+    this.bgmPlaying = true;
+    this.ensureContext();
+    if (!this.muted) {
+      this.startBgmTimer();
+    }
+  }
+
+  public stopBgm(): void {
+    this.bgmPlaying = false;
+    this.clearBgmTimer();
+  }
+
+  private startBgmTimer(): void {
+    if (this.bgmIntervalId !== null) return;
+    this.bgmIntervalId = window.setInterval(() => {
+      if (!this.bgmPlaying || this.muted) return;
+      const ctx = this.ensureContext();
+      if (!ctx || ctx.state !== 'running') return;
+
+      const idx = this.bgmStep % this.leadNotes.length;
+      const lead = this.leadNotes[idx];
+      const bass = this.bassNotes[idx];
+      this.bgmStep = (this.bgmStep + 1) % this.leadNotes.length;
+
+      if (lead > 0) {
+        this.playTone('square', lead, lead, 0.11, 0.022);
+      }
+      if (bass > 0) {
+        this.playTone('triangle', bass, bass, 0.12, 0.032);
+      }
+    }, 155);
+  }
+
+  private clearBgmTimer(): void {
+    if (this.bgmIntervalId !== null) {
+      window.clearInterval(this.bgmIntervalId);
+      this.bgmIntervalId = null;
+    }
+  }
+
+  private playTone(
+    type: OscillatorType,
+    startFreq: number,
+    endFreq: number,
+    duration: number,
+    peakGain: number,
+    delay = 0
+  ): void {
+    const ctx = this.ensureContext();
+    if (!ctx || ctx.state !== 'running') return;
+
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(Math.max(30, startFreq), t);
+    if (endFreq !== startFreq) {
+      osc.frequency.exponentialRampToValueAtTime(
+        Math.max(30, endFreq),
+        t + duration
+      );
+    }
+
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(peakGain, t + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + duration + 0.01);
   }
 
   /** Crisp icy shimmer when entering a cyan ice patch */
@@ -45,51 +152,104 @@ export class AudioManager {
     const nowMs = performance.now();
     if (nowMs - this.lastIceSoundAt < 280) return;
     this.lastIceSoundAt = nowMs;
+    this.playTone('triangle', 520, 1040, 0.15, 0.055);
+  }
 
-    const ctx = this.ensureContext();
-    if (!ctx || ctx.state !== 'running') return;
+  /** Icy crystalline ring for Turbo Ski-Blades shockwave */
+  public playFrostShockwave(): void {
+    this.playTone('triangle', 880, 1480, 0.18, 0.055);
+    this.playTone('sine', 1320, 660, 0.2, 0.04, 0.03);
+  }
 
-    const t = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
+  /** Sweeping steppe blizzard + gold chime for Karaganda Buran */
+  public playBuranBlizzard(): void {
+    this.playTone('sawtooth', 420, 960, 0.24, 0.055, 0);
+    this.playTone('triangle', 784, 1568, 0.26, 0.06, 0.05);
+    this.playTone('sine', 1174.66, 1174.66, 0.22, 0.05, 0.12);
+  }
 
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(520, t);
-    osc.frequency.exponentialRampToValueAtTime(1040, t + 0.14);
+  /** Warm rising chime for Hot Tea & Baursak */
+  public playBaursakSurge(): void {
+    const notes = [523.25, 659.25, 880, 1046.5];
+    notes.forEach((f, idx) => {
+      this.playTone('triangle', f, f, 0.13, 0.06, idx * 0.045);
+    });
+  }
 
-    gain.gain.setValueAtTime(0.001, t);
-    gain.gain.linearRampToValueAtTime(0.06, t + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+  /** Chunky low snow-thump when slamming down the Snow Barricade */
+  public playWallBuild(): void {
+    this.playTone('square', 175, 72, 0.09, 0.065);
+  }
 
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(t);
-    osc.stop(t + 0.17);
+  /** Punchy crunch + forward whoosh when punching the Snow-Ram */
+  public playWallPunch(): void {
+    this.playTone('sawtooth', 290, 95, 0.14, 0.08);
+    this.playTone('triangle', 480, 920, 0.16, 0.05, 0.02);
+  }
+
+  /** Crisp retro pop when snowball or Snow-Ram strikes an enemy */
+  public playEnemyHit(): void {
+    const nowMs = performance.now();
+    if (nowMs - this.lastEnemyHitAt < 45) return;
+    this.lastEnemyHitAt = nowMs;
+    this.playTone('square', 340, 150, 0.065, 0.04);
+  }
+
+  /** Short steam hiss when Snow-Ram hits a Heat Zone */
+  public playMeltSizzle(): void {
+    const nowMs = performance.now();
+    if (nowMs - this.lastMeltSoundAt < 120) return;
+    this.lastMeltSoundAt = nowMs;
+    this.playTone('sawtooth', 920, 320, 0.13, 0.035);
+  }
+
+  /** Bright ascending blip on XP Gem pickup */
+  public playGemPickup(): void {
+    const nowMs = performance.now();
+    if (nowMs - this.lastGemSoundAt < 55) return;
+    this.lastGemSoundAt = nowMs;
+    this.playTone('triangle', 740, 1180, 0.075, 0.045);
+  }
+
+  /** Festive arpeggio on Level Up */
+  public playLevelUp(): void {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((f, idx) => {
+      this.playTone('square', f, f, 0.11, 0.05, idx * 0.055);
+    });
+  }
+
+  /** Low retro thud when Nutcracker takes damage */
+  public playPlayerHit(): void {
+    this.playTone('sawtooth', 160, 65, 0.18, 0.09);
+  }
+
+  /** Dramatic 2-tone brass/saw horn when Mouse King arrives */
+  public playBossWarning(): void {
+    this.playTone('sawtooth', 220, 196, 0.28, 0.085, 0);
+    this.playTone('sawtooth', 185, 130, 0.38, 0.09, 0.24);
+  }
+
+  /** Festive Victory fanfare */
+  public playVictoryFanfare(): void {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    notes.forEach((f, idx) => {
+      this.playTone('triangle', f, f, 0.2, 0.075, idx * 0.085);
+    });
+  }
+
+  /** Retro Game Over jingle */
+  public playGameOverJingle(): void {
+    const notes = [392.0, 349.23, 311.13, 261.63];
+    notes.forEach((f, idx) => {
+      this.playTone('sawtooth', f, f * 0.92, 0.22, 0.06, idx * 0.14);
+    });
   }
 
   /** Bouncy two-note toybox chime on instant restart */
   public playRestartChime(): void {
-    const ctx = this.ensureContext();
-    if (!ctx || ctx.state !== 'running') return;
-
-    const notes = [587.33, 880]; // D5 -> A5
-    notes.forEach((freq, idx) => {
-      const t = ctx.currentTime + idx * 0.065;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, t);
-
-      gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(0.075, t + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.15);
-    });
+    this.playTone('sine', 587.33, 587.33, 0.13, 0.07, 0);
+    this.playTone('sine', 880, 880, 0.14, 0.07, 0.065);
   }
 }
 

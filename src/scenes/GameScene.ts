@@ -7,37 +7,121 @@ import {
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from '../constants';
+import { Enemy, EnemyPool } from '../entities/Enemy';
 import { Player } from '../entities/Player';
+import { Snowball } from '../entities/Snowball';
+import { SnowWallProjectile } from '../entities/SnowWallProjectile';
+import { XpGemPool } from '../entities/XpGem';
+import { UpgradeId, i18n } from '../i18n/i18n';
 import { InputManager } from '../systems/InputManager';
+import { loadBestRecord, recordRun } from '../systems/ScoreStorage';
 import { SnowGrid } from '../systems/SnowGrid';
+import { UpgradeCardOption, UpgradeSystem } from '../systems/UpgradeSystem';
+import { WaveManager } from '../systems/WaveManager';
 import { uiManager } from '../ui/UIManager';
 
+type RunState = 'title' | 'playing' | 'levelup' | 'victory' | 'gameover';
+
+interface SceneInitData {
+  autoStart?: boolean;
+}
+
+interface FloatingTextSlot {
+  active: boolean;
+  elapsed: number;
+  duration: number;
+  x: number;
+  y: number;
+  text: Phaser.GameObjects.Text;
+}
+
+interface ShockwaveRing {
+  gfx: Phaser.GameObjects.Graphics;
+  x: number;
+  y: number;
+  elapsed: number;
+  duration: number;
+  maxRadius: number;
+  primaryColor: number;
+  secondaryColor: number;
+}
+
 /**
- * Main 1600x1600 16-bit Pixel Art Winter Night Arena Scene.
+ * Main 1600x1600 16-bit Pixel Art Winter Night Arena & Vampire Survivors Combat Loop.
  */
 export class GameScene extends Phaser.Scene {
+  private autoStart = false;
+  private runState: RunState = 'title';
+
   private snowGrid!: SnowGrid;
   private player!: Player;
+  private snowball!: Snowball;
   private inputManager!: InputManager;
+  private enemyPool!: EnemyPool;
+  private xpGemPool!: XpGemPool;
+  private waveManager!: WaveManager;
+  private upgradeSystem!: UpgradeSystem;
+
+  private activeSnowWalls: SnowWallProjectile[] = [];
+  private floatingTexts: FloatingTextSlot[] = [];
+  private shockwaveRings: ShockwaveRing[] = [];
+  private pendingUpgradeCards: UpgradeCardOption[] = [];
 
   private snowOverlayNear!: Phaser.GameObjects.Particles.ParticleEmitter;
   private snowOverlayFar!: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly snowSpawnBounds = { left: 0, top: 0, width: 480 };
 
+  // Diegetic 0..15s tutorial prompts
+  private tutMoveLabel!: Phaser.GameObjects.Text;
+  private tutRollLabel!: Phaser.GameObjects.Text;
+  private tutPunchLabel!: Phaser.GameObjects.Text;
+  private tutMovedDone = false;
+  private tutRolledDone = false;
+  private tutPunchedDone = false;
+  private tutorialElapsed = 0;
+
   private remainingSeconds = RUN_DURATION_SECONDS;
   private xp = 0;
-  private maxXp = 100;
+  private maxXp = 80;
   private level = 1;
+  private kills = 0;
+  private snowRamsPunched = 0;
+  private hitStopTimer = 0;
+
+  private frostShockwaveCooldown = 0;
+  private buranTimer = 0;
 
   constructor() {
     super({ key: 'GameScene' });
   }
 
+  public init(data?: SceneInitData): void {
+    this.autoStart = Boolean(data?.autoStart);
+  }
+
   public create(): void {
     this.remainingSeconds = RUN_DURATION_SECONDS;
     this.xp = 0;
-    this.maxXp = 100;
+    this.maxXp = 80;
     this.level = 1;
+    this.kills = 0;
+    this.snowRamsPunched = 0;
+    this.hitStopTimer = 0;
+    this.frostShockwaveCooldown = 0;
+    this.buranTimer = 0;
+
+    this.tutMovedDone = false;
+    this.tutRolledDone = false;
+    this.tutPunchedDone = false;
+    this.tutorialElapsed = 0;
+
+    this.activeSnowWalls = [];
+    this.floatingTexts = [];
+    this.shockwaveRings = [];
+    this.pendingUpgradeCards = [];
+
+    this.upgradeSystem = new UpgradeSystem();
+    uiManager.resetForNewRun();
 
     // 1. Build 16x16 Pixel Tilemap Winter Arena
     this.snowGrid = new SnowGrid(this);
@@ -46,12 +130,19 @@ export class GameScene extends Phaser.Scene {
     this.createHearthBraziers();
     this.createArenaScenery();
 
-    // 3. Spawn Animated 20x24 Pixel Nutcracker Hero
+    // 3. Spawn 2004 Film Pixel Nutcracker + Rolling Snowball + Pools
     this.player = new Player(
       this,
       PLAYER_CONFIG.SPAWN_X,
       PLAYER_CONFIG.SPAWN_Y
     );
+    this.snowball = new Snowball(this, this.player.x, this.player.y);
+    this.enemyPool = new EnemyPool(this, 100);
+    this.xpGemPool = new XpGemPool(this, 120);
+    this.waveManager = new WaveManager();
+
+    this.initFloatingTextPool();
+    this.createTutorialPrompts();
 
     // 4. Camera setup with crisp integer zoom (3x desktop, 2x compact) & roundPixels
     const cam = this.cameras.main;
@@ -66,29 +157,277 @@ export class GameScene extends Phaser.Scene {
     cam.fadeIn(160, 25, 33, 56);
 
     // 5. Drifting screen-space pixel snowflakes
-    this.createSnowfallOverlay(this.scale.width, this.scale.height, initialZoom);
+    this.createSnowfallOverlay(
+      this.scale.width,
+      this.scale.height,
+      initialZoom
+    );
 
-    // 6. InputManager & Resize/Shutdown hooks
+    // 6. InputManager, UI Callbacks & Resize/Shutdown hooks
     this.inputManager = new InputManager();
+
+    uiManager.setMuteButtonHandler(() => {
+      const muted = audioManager.toggleMute();
+      uiManager.setMuted(muted);
+    });
+    uiManager.setMuted(audioManager.isMuted());
+
+    uiManager.setEndPlayAgainHandler(() => {
+      this.restartRun();
+    });
+
     const onResize = (gameSize: Phaser.Structs.Size): void => {
       const z = this.applyResponsiveCameraZoom(gameSize.width, gameSize.height);
       this.updateSnowfallBounds(gameSize.width, gameSize.height, z);
     };
     this.scale.on(Phaser.Scale.Events.RESIZE, onResize);
+
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, onResize);
       this.inputManager.destroy();
+      this.snowGrid.destroy();
+      this.snowball.destroy();
+      for (const wall of this.activeSnowWalls) wall.destroy();
+      this.activeSnowWalls.length = 0;
+      for (const ring of this.shockwaveRings) ring.gfx.destroy();
+      this.shockwaveRings.length = 0;
+      this.enemyPool.destroy();
+      this.xpGemPool.destroy();
+      this.player.destroy();
+      for (const ft of this.floatingTexts) ft.text.destroy();
+      this.floatingTexts.length = 0;
     });
 
-    // 7. Initial HUD sync
-    uiManager.setTimer(this.remainingSeconds);
-    uiManager.setVitals(
-      this.player.getHp(),
-      this.player.getMaxHp(),
-      this.player.getSnowMeter()
+    // 7. Initial State: Start Screen Comic or Instant Restart into 'playing'
+    this.syncHud();
+    if (this.autoStart) {
+      this.beginActivePlay();
+    } else {
+      this.runState = 'title';
+      this.setTutorialVisibility(false);
+      uiManager.showStartScreen(
+        loadBestRecord(),
+        () => {
+          this.beginActivePlay();
+        },
+        () => {
+          this.refreshTutorialLabels();
+          this.syncHud();
+        }
+      );
+    }
+  }
+
+  private beginActivePlay(): void {
+    if (this.runState === 'playing') return;
+    this.runState = 'playing';
+    this.inputManager.clearTransientTriggers();
+    uiManager.hideStartScreen();
+    audioManager.startBgm();
+    this.refreshTutorialLabels();
+    this.setTutorialVisibility(true);
+  }
+
+  private restartRun(): void {
+    audioManager.playRestartChime();
+    uiManager.showRestartToast();
+    this.scene.restart({ autoStart: true });
+  }
+
+  private createTutorialPrompts(): void {
+    const style: Phaser.Types.GameObjects.Text.TextStyle = {
+      fontFamily: '"Press Start 2P", monospace',
+      fontSize: '6px',
+      color: '#FFD166',
+      backgroundColor: '#13182B',
+      stroke: '#0B0F1E',
+      strokeThickness: 2,
+      padding: { left: 4, right: 4, top: 3, bottom: 3 },
+    };
+
+    this.tutMoveLabel = this.add
+      .text(800, 742, i18n.t().tutMoveSki, style)
+      .setOrigin(0.5, 0.5)
+      .setDepth(4200);
+
+    this.tutRollLabel = this.add
+      .text(660, 766, i18n.t().tutRollSnow, { ...style, color: '#CBE6FF' })
+      .setOrigin(0.5, 0.5)
+      .setDepth(4200);
+
+    this.tutPunchLabel = this.add
+      .text(800, 772, i18n.t().tutPunchWall, { ...style, color: '#5CEBFF' })
+      .setOrigin(0.5, 0.5)
+      .setDepth(4200)
+      .setVisible(false);
+  }
+
+  private refreshTutorialLabels(): void {
+    const s = i18n.t();
+    this.tutMoveLabel?.setText(s.tutMoveSki);
+    this.tutRollLabel?.setText(s.tutRollSnow);
+    this.tutPunchLabel?.setText(s.tutPunchWall);
+  }
+
+  private setTutorialVisibility(show: boolean): void {
+    if (!show) {
+      this.tutMoveLabel?.setVisible(false);
+      this.tutRollLabel?.setVisible(false);
+      this.tutPunchLabel?.setVisible(false);
+    }
+  }
+
+  private updateTutorialPrompts(dt: number): void {
+    this.tutorialElapsed += dt;
+    if (this.tutorialElapsed >= 15) {
+      this.setTutorialVisibility(false);
+      return;
+    }
+
+    const movedDist = Math.hypot(
+      this.player.x - PLAYER_CONFIG.SPAWN_X,
+      this.player.y - PLAYER_CONFIG.SPAWN_Y
     );
-    uiManager.setXp(this.xp, this.maxXp, this.level);
-    uiManager.setTerrainZone(this.player.getTerrainZone());
+    if (movedDist > 36 || this.player.isOnIce()) {
+      this.tutMovedDone = true;
+    }
+    if (this.player.isSnowReady()) {
+      this.tutRolledDone = true;
+    }
+    if (this.snowRamsPunched > 0) {
+      this.tutPunchedDone = true;
+    }
+
+    this.tutMoveLabel.setVisible(!this.tutMovedDone);
+    this.tutRollLabel.setVisible(!this.tutRolledDone);
+
+    const showPunch = this.player.isSnowReady() && !this.tutPunchedDone;
+    this.tutPunchLabel.setVisible(showPunch);
+    if (showPunch) {
+      this.tutPunchLabel.setPosition(
+        Math.round(this.player.x),
+        Math.round(this.player.y - 28)
+      );
+    }
+  }
+
+  private initFloatingTextPool(): void {
+    for (let i = 0; i < 48; i++) {
+      const text = this.add
+        .text(0, 0, '', {
+          fontFamily: '"Press Start 2P", monospace',
+          fontSize: '7px',
+          color: '#FFFFFF',
+          stroke: '#0B0F1E',
+          strokeThickness: 2,
+        })
+        .setOrigin(0.5, 0.5)
+        .setDepth(4500)
+        .setVisible(false);
+
+      this.floatingTexts.push({
+        active: false,
+        elapsed: 0,
+        duration: 0.55,
+        x: 0,
+        y: 0,
+        text,
+      });
+    }
+  }
+
+  private spawnFloatingText(
+    x: number,
+    y: number,
+    label: string,
+    color = '#FFFFFF',
+    duration = 0.55
+  ): void {
+    let slot: FloatingTextSlot | undefined;
+    for (let i = 0; i < this.floatingTexts.length; i++) {
+      if (!this.floatingTexts[i].active) {
+        slot = this.floatingTexts[i];
+        break;
+      }
+    }
+    if (!slot) slot = this.floatingTexts[0];
+
+    slot.active = true;
+    slot.elapsed = 0;
+    slot.duration = duration;
+    slot.x = x + Phaser.Math.Between(-5, 5);
+    slot.y = y - 8;
+    slot.text
+      .setText(label)
+      .setColor(color)
+      .setAlpha(1)
+      .setPosition(Math.round(slot.x), Math.round(slot.y))
+      .setVisible(true);
+  }
+
+  private updateFloatingTexts(dt: number): void {
+    for (let i = 0; i < this.floatingTexts.length; i++) {
+      const ft = this.floatingTexts[i];
+      if (!ft.active) continue;
+      ft.elapsed += dt;
+      ft.y -= 24 * dt;
+      const progress = ft.elapsed / ft.duration;
+      if (progress >= 1) {
+        ft.active = false;
+        ft.text.setVisible(false);
+      } else {
+        ft.text.setPosition(Math.round(ft.x), Math.round(ft.y));
+        if (progress > 0.55) {
+          ft.text.setAlpha(1 - (progress - 0.55) / 0.45);
+        }
+      }
+    }
+  }
+
+  private spawnShockwaveRing(
+    x: number,
+    y: number,
+    maxRadius: number,
+    primaryColor: number,
+    secondaryColor: number,
+    duration = 0.34
+  ): void {
+    const gfx = this.add.graphics().setDepth(9);
+    this.shockwaveRings.push({
+      gfx,
+      x,
+      y,
+      elapsed: 0,
+      duration,
+      maxRadius,
+      primaryColor,
+      secondaryColor,
+    });
+  }
+
+  private updateShockwaveRings(dt: number): void {
+    for (let i = this.shockwaveRings.length - 1; i >= 0; i--) {
+      const r = this.shockwaveRings[i];
+      r.elapsed += dt;
+      const t = r.elapsed / r.duration;
+      if (t >= 1) {
+        r.gfx.destroy();
+        this.shockwaveRings.splice(i, 1);
+        continue;
+      }
+
+      const radius = Math.max(8, Math.round(r.maxRadius * t));
+      const alpha = Math.max(0.1, 1 - t * 0.85);
+      r.gfx.clear();
+      r.gfx.lineStyle(4, r.primaryColor, alpha);
+      r.gfx.strokeCircle(Math.round(r.x), Math.round(r.y), radius);
+      r.gfx.lineStyle(2, r.secondaryColor, alpha);
+      r.gfx.strokeCircle(
+        Math.round(r.x),
+        Math.round(r.y),
+        Math.max(4, radius - 5)
+      );
+    }
   }
 
   private applyResponsiveCameraZoom(viewW: number, viewH: number): number {
@@ -99,21 +438,18 @@ export class GameScene extends Phaser.Scene {
 
   private createHearthBraziers(): void {
     for (const hz of this.snowGrid.heatZones) {
-      // Concentric pixel-dithered amber/orange glow on the ground
       this.add
         .sprite(hz.x, hz.y, 'heat_glow', 0)
         .setOrigin(0.5, 0.5)
         .setDepth(2)
         .play('heat_glow_pulse');
 
-      // Ornate iron fire-brazier with 3-frame animated pixel fire
       this.add
         .sprite(hz.x, hz.y + 4, 'brazier_fire', 0)
         .setOrigin(0.5, 0.8)
         .setDepth(hz.y)
         .play('brazier_burn');
 
-      // Rising 2x2 square pixel embers
       this.add
         .particles(hz.x, hz.y - 6, 'px_ember', {
           x: { min: -7, max: 7 },
@@ -129,16 +465,14 @@ export class GameScene extends Phaser.Scene {
   }
 
   private createArenaScenery(): void {
-    // Snow-covered pixel Karaganda Terrikon landmark in northeast overlook
     this.add
       .sprite(1184, 304, 'pixel_terrikon', 0)
       .setOrigin(0.5, 0.9)
       .setDepth(304)
       .play('terrikon_star');
 
-    // Blinking pixel pine trees (including one tucked near spawn vista!)
     const pineCoords: Array<{ x: number; y: number }> = [
-      { x: 696, y: 888 }, // Visible right near spawn!
+      { x: 696, y: 888 },
       { x: 960, y: 720 },
       { x: 120, y: 120 },
       { x: 400, y: 96 },
@@ -167,7 +501,6 @@ export class GameScene extends Phaser.Scene {
       tree.play({ key: 'pine_blink', startFrame: idx % 2 });
     });
 
-    // Wrapped pixel gifts near spawn tree & corner snowbanks
     const gifts: Array<{ x: number; y: number; key: string }> = [
       { x: 682, y: 893, key: 'pixel_gift_red' },
       { x: 710, y: 894, key: 'pixel_gift_cyan' },
@@ -177,13 +510,9 @@ export class GameScene extends Phaser.Scene {
     ];
 
     for (const g of gifts) {
-      this.add
-        .image(g.x, g.y, g.key)
-        .setOrigin(0.5, 0.9)
-        .setDepth(g.y);
+      this.add.image(g.x, g.y, g.key).setOrigin(0.5, 0.9).setDepth(g.y);
     }
 
-    // Wooden snow-topped pixel fences framing sections of the courtyard
     const hFencePositions: Array<{ x: number; y: number }> = [
       { x: 760, y: 744 },
       { x: 776, y: 744 },
@@ -243,7 +572,6 @@ export class GameScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(5001);
 
-    // Seed initial screen flakes so snow is already drifting on frame 1
     const worldSpanW = viewW / zoom;
     const worldSpanH = viewH / zoom;
     const left = viewW * 0.5 - worldSpanW * 0.5;
@@ -272,26 +600,476 @@ export class GameScene extends Phaser.Scene {
     this.snowSpawnBounds.width = spanW + 64;
   }
 
-  public update(_time: number, delta: number): void {
-    if (this.inputManager.consumeRestartPressed()) {
-      audioManager.playRestartChime();
-      uiManager.showRestartToast();
-      this.scene.restart();
-      return;
+  private emitImpactBurst(
+    x: number,
+    y: number,
+    textureKey: string,
+    count: number,
+    maxSpeed = 52
+  ): void {
+    const emitter = this.add
+      .particles(Math.round(x), Math.round(y), textureKey, {
+        speed: { min: 14, max: maxSpeed },
+        alpha: { start: 1, end: 0 },
+        lifespan: { min: 180, max: 340 },
+        emitting: false,
+      })
+      .setDepth(Math.round(y) + 12);
+    emitter.explode(count, Math.round(x), Math.round(y));
+    this.time.delayedCall(380, () => emitter.destroy());
+  }
+
+  private handleEnemyDeath(enemy: Enemy): void {
+    const ex = enemy.x;
+    const ey = enemy.y;
+    const type = enemy.type;
+    const xpVal = enemy.xpValue;
+
+    enemy.deactivate();
+    this.kills += 1;
+    this.xpGemPool.spawn(ex, ey, xpVal);
+
+    this.emitImpactBurst(ex, ey - 4, 'px_purple', 7, 54);
+    this.emitImpactBurst(ex, ey - 4, 'px_snow', 5, 42);
+
+    if (type === 'candle') {
+      this.snowGrid.spawnTempHeatZone(ex, ey, 28, 4.0);
+    } else if (type === 'boss') {
+      this.emitImpactBurst(ex, ey - 8, 'px_gold', 24, 95);
+      this.emitImpactBurst(ex, ey - 8, 'px_snow', 20, 88);
+      this.cameras.main.shake(260, 0.009);
+      this.triggerEndState('victory');
+    }
+  }
+
+  private triggerEndState(state: 'victory' | 'gameover'): void {
+    if (this.runState !== 'playing' && this.runState !== 'levelup') return;
+    this.runState = state;
+    uiManager.hideLevelUpModal();
+    audioManager.stopBgm();
+
+    if (state === 'victory') {
+      audioManager.playVictoryFanfare();
+    } else {
+      audioManager.playGameOverJingle();
     }
 
-    const dt = Math.min(delta / 1000, 0.05);
-    this.remainingSeconds = Math.max(0, this.remainingSeconds - dt);
+    const elapsedSeconds = RUN_DURATION_SECONDS - this.remainingSeconds;
+    const score =
+      this.kills * 25 +
+      this.snowRamsPunched * 40 +
+      Math.floor(elapsedSeconds) * 5 +
+      (state === 'victory' ? 1500 : 0);
 
-    const moveDir = this.inputManager.getMovementVector();
-    const activeZone = this.player.update(dt, moveDir, this.snowGrid);
+    const { isNewRecord } = recordRun(score, elapsedSeconds, this.kills);
 
+    uiManager.showEndScreen(state, {
+      kills: this.kills,
+      snowRamsPunched: this.snowRamsPunched,
+      level: this.level,
+      elapsedSeconds,
+      score,
+      isNewRecord,
+    });
+  }
+
+  private triggerFrostShockwave(level: number): void {
+    const radius = 58 + level * 12;
+    const dmg = Math.round((16 + level * 8) * this.player.getDamageMult());
+    audioManager.playFrostShockwave();
+    this.spawnShockwaveRing(
+      this.player.x,
+      this.player.y,
+      radius,
+      PALETTE.ICE_BRIGHT,
+      PALETTE.ICE_GLINT,
+      0.28
+    );
+    this.emitImpactBurst(this.player.x, this.player.y, 'px_ice', 12, 68);
+
+    const rSq = radius * radius;
+    this.enemyPool.forEachActive((enemy) => {
+      if (!enemy.active) return;
+      const dx = enemy.x - this.player.x;
+      const dy = enemy.y - this.player.y;
+      if (dx * dx + dy * dy <= rSq) {
+        const killed = enemy.applyHit(dmg, dx, dy, 125);
+        this.spawnFloatingText(enemy.x, enemy.y - 8, `${dmg}`, '#5CEBFF');
+        if (killed) {
+          this.handleEnemyDeath(enemy);
+        }
+      }
+    });
+  }
+
+  private triggerKaragandaBuran(): void {
+    const mods = this.upgradeSystem.getModifiers();
+    if (mods.buranLevel <= 0) return;
+
+    audioManager.playBuranBlizzard();
+    this.cameras.main.shake(120, 0.0045);
+    this.spawnShockwaveRing(
+      this.player.x,
+      this.player.y,
+      mods.buranRadius,
+      PALETTE.HERO_SCARF,
+      PALETTE.HERO_GOLD,
+      0.42
+    );
+    this.emitImpactBurst(this.player.x, this.player.y - 4, 'px_ice', 16, 90);
+    this.emitImpactBurst(this.player.x, this.player.y - 4, 'px_gold', 12, 82);
+
+    const rSq = mods.buranRadius * mods.buranRadius;
+    const dmg = Math.round(mods.buranDamage * this.player.getDamageMult());
+
+    this.enemyPool.forEachActive((enemy) => {
+      if (!enemy.active) return;
+      const dx = enemy.x - this.player.x;
+      const dy = enemy.y - this.player.y;
+      if (dx * dx + dy * dy <= rSq) {
+        enemy.applyFreeze(mods.buranFreezeDuration);
+        const killed = enemy.applyHit(dmg, dx, dy, 90);
+        this.spawnFloatingText(enemy.x, enemy.y - 10, `${dmg}*`, '#FFD166');
+        if (killed) {
+          this.handleEnemyDeath(enemy);
+        }
+      }
+    });
+  }
+
+  private openLevelUpModal(): void {
+    this.runState = 'levelup';
+    this.pendingUpgradeCards = this.upgradeSystem.rollChoices(3);
+    this.inputManager.clearTransientTriggers();
+    audioManager.playLevelUp();
+    uiManager.showLevelUpModal(this.pendingUpgradeCards, (id) => {
+      this.selectUpgrade(id);
+    });
+  }
+
+  private selectUpgrade(id: UpgradeId): void {
+    if (this.runState !== 'levelup') return;
+    const effect = this.upgradeSystem.applyUpgrade(id);
+    uiManager.hideLevelUpModal();
+    this.pendingUpgradeCards = [];
+    this.inputManager.clearTransientTriggers();
+    this.runState = 'playing';
+
+    if (effect.healPct > 0) {
+      const healed = this.player.healPercent(effect.healPct);
+      this.player.activateGoldenSurge(effect.surgeSeconds);
+      audioManager.playBaursakSurge();
+      this.spawnFloatingText(
+        this.player.x,
+        this.player.y - 18,
+        `+${healed} HP!`,
+        '#4ADE80',
+        0.95
+      );
+    }
+
+    if (effect.triggerBuranNow) {
+      this.buranTimer = this.upgradeSystem.getModifiers().buranInterval;
+      this.triggerKaragandaBuran();
+    }
+
+    this.syncHud();
+  }
+
+  private launchSnowRamFromInput(): void {
+    const mods = this.upgradeSystem.getModifiers();
+    const req = this.player.spendSnowForRam(mods.ramCooldownMult);
+    if (!req) return;
+
+    this.snowRamsPunched += 1;
+
+    const anglesDeg =
+      mods.twinWallCount === 1
+        ? [0]
+        : mods.twinWallCount === 2
+          ? [-18, 18]
+          : [-20, 0, 20];
+
+    const baseAngle = Math.atan2(req.dirY, req.dirX);
+    for (let i = 0; i < anglesDeg.length; i++) {
+      const rad = baseAngle + Phaser.Math.DegToRad(anglesDeg[i]);
+      const dx = Math.cos(rad);
+      const dy = Math.sin(rad);
+      const wall = new SnowWallProjectile(
+        this,
+        req.x,
+        req.y,
+        dx,
+        dy,
+        (launchDirX) => {
+          this.player.triggerPunchAnim(launchDirX);
+        },
+        {
+          scaleMult: mods.ramScaleMult,
+          extraRange: mods.ramRangeBonus,
+          carveRadius: 16 + mods.ramIceWidthBonus,
+          damageMult: mods.ramDamageMult,
+        }
+      );
+      this.activeSnowWalls.push(wall);
+    }
+  }
+
+  private resolveCombatCollisions(timeMs: number): void {
+    const onIce = this.player.isOnIce();
+    const dmgMult = this.player.getDamageMult();
+    const mods = this.upgradeSystem.getModifiers();
+
+    this.enemyPool.forEachActive((enemy) => {
+      if (!enemy.active) return;
+
+      // 1. Orbiting Rolling Snowball vs Enemy
+      const sbDist = this.snowball.getRadius(mods) + enemy.radius;
+      const sdx = enemy.x - this.snowball.x;
+      const sdy = enemy.y - this.snowball.y;
+      if (
+        sdx * sdx + sdy * sdy <= sbDist * sbDist &&
+        this.snowball.canHitEnemy(enemy.id, timeMs)
+      ) {
+        this.snowball.markHitEnemy(enemy.id, timeMs);
+        const dmg = this.snowball.getDamage(dmgMult, onIce, mods);
+        const killed = enemy.applyHit(
+          dmg,
+          sdx,
+          sdy,
+          this.snowball.getKnockback(mods)
+        );
+        audioManager.playEnemyHit();
+        this.emitImpactBurst(
+          enemy.x,
+          enemy.y - 4,
+          onIce ? 'px_ice' : 'px_snow',
+          onIce ? 7 : 5
+        );
+        this.spawnFloatingText(
+          enemy.x,
+          enemy.y - 6,
+          `${dmg}`,
+          onIce ? '#5CEBFF' : '#FFFFFF'
+        );
+        if (killed) {
+          this.handleEnemyDeath(enemy);
+          return;
+        }
+      }
+
+      // 2. Launched Snow-Ram Wall vs Enemy
+      for (let i = 0; i < this.activeSnowWalls.length; i++) {
+        const wall = this.activeSnowWalls[i];
+        if (!wall.active || wall.state !== 'launched') continue;
+        if (wall.hasHitEnemy(enemy.id)) continue;
+
+        const wDist = wall.radius + enemy.radius;
+        const wdx = enemy.x - wall.x;
+        const wdy = enemy.y - wall.y;
+        if (wdx * wdx + wdy * wdy <= wDist * wDist) {
+          wall.markHitEnemy(enemy.id);
+          const ramDmg = Math.round(
+            (enemy.type === 'boss' ? 68 : 48) * dmgMult * wall.damageMult
+          );
+          const killed = enemy.applyHit(ramDmg, wall.dirX, wall.dirY, 215);
+          this.hitStopTimer = Math.max(this.hitStopTimer, 0.035);
+          audioManager.playEnemyHit();
+          this.emitImpactBurst(enemy.x, enemy.y - 5, 'px_gold', 6, 62);
+          this.emitImpactBurst(enemy.x, enemy.y - 5, 'px_snow', 6, 54);
+          this.spawnFloatingText(enemy.x, enemy.y - 10, `${ramDmg}!`, '#FFD166');
+
+          if (enemy.type === 'boss') {
+            wall.shatter(true);
+          }
+          if (killed) {
+            this.handleEnemyDeath(enemy);
+            return;
+          }
+        }
+      }
+
+      // 3. Enemy Contact vs Player
+      const pDist = PLAYER_CONFIG.BODY_RADIUS + enemy.radius;
+      const pdx = this.player.x - enemy.x;
+      const pdy = this.player.y - enemy.y;
+      if (pdx * pdx + pdy * pdy <= pDist * pDist) {
+        if (this.player.takeDamage(enemy.contactDamage)) {
+          this.cameras.main.shake(110, 0.006);
+          this.spawnFloatingText(
+            this.player.x,
+            this.player.y - 14,
+            `-${enemy.contactDamage}`,
+            '#FF2E54'
+          );
+          if (this.player.getHp() <= 0) {
+            this.triggerEndState('gameover');
+          }
+        }
+      }
+    });
+  }
+
+  private syncHud(): void {
     uiManager.setTimer(this.remainingSeconds);
     uiManager.setVitals(
       this.player.getHp(),
       this.player.getMaxHp(),
       this.player.getSnowMeter()
     );
-    uiManager.setTerrainZone(activeZone);
+    uiManager.setSnowReady(this.player.isSnowReady());
+    uiManager.setXp(this.xp, this.maxXp, this.level);
+    uiManager.setKills(this.kills);
+    uiManager.setTerrainZone(this.player.getTerrainZone());
+    uiManager.setBossHp(
+      this.enemyPool.boss.active,
+      this.enemyPool.boss.hp,
+      this.enemyPool.boss.maxHp
+    );
+  }
+
+  public update(time: number, delta: number): void {
+    if (this.inputManager.consumeMutePressed()) {
+      const muted = audioManager.toggleMute();
+      uiManager.setMuted(muted);
+    }
+
+    if (this.runState !== 'title' && this.inputManager.consumeRestartPressed()) {
+      this.restartRun();
+      return;
+    }
+
+    const dt = Math.min(delta / 1000, 0.05);
+    this.updateFloatingTexts(dt);
+    this.updateShockwaveRings(dt);
+
+    if (this.runState === 'title') {
+      if (this.inputManager.consumeConfirmPressed()) {
+        this.beginActivePlay();
+      }
+      return;
+    }
+
+    if (this.runState === 'levelup') {
+      const choice = this.inputManager.consumeNumberChoice();
+      if (choice !== null && this.pendingUpgradeCards[choice - 1]) {
+        this.selectUpgrade(this.pendingUpgradeCards[choice - 1].id);
+      }
+      return;
+    }
+
+    if (this.runState !== 'playing') {
+      return;
+    }
+
+    // Brief 35ms hit-stop on heavy Snow-Ram impacts
+    if (this.hitStopTimer > 0) {
+      this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
+      return;
+    }
+
+    this.remainingSeconds = Math.max(0, this.remainingSeconds - dt);
+
+    // Build & Punch Snow-Ram (Space)
+    if (this.inputManager.consumeActionPressed()) {
+      this.launchSnowRamFromInput();
+    }
+
+    const mods = this.upgradeSystem.getModifiers();
+
+    // Player movement & terrain zone
+    const moveDir = this.inputManager.getMovementVector();
+    const { zone: activeZone, enteredIce } = this.player.update(
+      dt,
+      moveDir,
+      this.snowGrid,
+      mods.iceSpeedBonus
+    );
+    const playerSpeed = Math.hypot(this.player.vx, this.player.vy);
+
+    // Turbo Ski-Blades Frost Shockwave when entering/drifting on ice
+    if (this.frostShockwaveCooldown > 0) {
+      this.frostShockwaveCooldown = Math.max(0, this.frostShockwaveCooldown - dt);
+    }
+    if (
+      mods.frostShockwaveLevel > 0 &&
+      (enteredIce || (activeZone === 'ice' && playerSpeed > 40)) &&
+      this.frostShockwaveCooldown <= 0
+    ) {
+      this.frostShockwaveCooldown = 1.2;
+      this.triggerFrostShockwave(mods.frostShockwaveLevel);
+    }
+
+    // Karaganda Buran periodic blizzard ring
+    if (mods.buranLevel > 0) {
+      this.buranTimer -= dt;
+      if (this.buranTimer <= 0) {
+        this.buranTimer = mods.buranInterval;
+        this.triggerKaragandaBuran();
+      }
+    }
+
+    // Rolling Snowball
+    this.snowball.update(
+      dt,
+      this.player.x,
+      this.player.y,
+      playerSpeed,
+      activeZone,
+      this.snowGrid,
+      mods,
+      this.player.isGoldenSurgeActive()
+    );
+
+    // Snow-Ram Projectiles
+    for (let i = this.activeSnowWalls.length - 1; i >= 0; i--) {
+      const wall = this.activeSnowWalls[i];
+      wall.update(dt, this.snowGrid);
+      if (!wall.active) {
+        this.activeSnowWalls.splice(i, 1);
+      }
+    }
+
+    // Dynamic Heat Zones & Refreezing Puddles
+    this.snowGrid.update(dt);
+
+    // Diegetic 0..15s In-World Tutorial Prompts
+    this.updateTutorialPrompts(dt);
+
+    // Escalating Waves & Mouse King Boss Arrival at 00:30
+    const waveResult = this.waveManager.update(
+      dt,
+      this.remainingSeconds,
+      this.player.x,
+      this.player.y,
+      this.enemyPool
+    );
+    if (waveResult.bossJustSpawned) {
+      audioManager.playBossWarning();
+      uiManager.showBossWarning();
+      this.cameras.main.shake(220, 0.007);
+    }
+
+    // Enemy & Boss AI
+    this.enemyPool.update(dt, this.player.x, this.player.y, this.snowGrid);
+
+    // Combat Collisions
+    this.resolveCombatCollisions(time);
+
+    // Magnetic XP Gems -> Pause & Open 3-Card Level-Up Modal
+    const gainedXp = this.xpGemPool.update(dt, this.player.x, this.player.y);
+    if (gainedXp > 0) {
+      this.xp += gainedXp;
+      if (this.xp >= this.maxXp) {
+        this.xp -= this.maxXp;
+        this.level += 1;
+        this.maxXp = Math.round(this.maxXp * 1.35 + 25);
+        this.player.applyLevelUpBonus();
+        this.openLevelUpModal();
+        return;
+      }
+    }
+
+    this.syncHud();
   }
 }

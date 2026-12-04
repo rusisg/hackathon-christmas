@@ -1,14 +1,16 @@
 import Phaser from 'phaser';
 
 /**
- * Hardware-layout-agnostic input controller supporting WASD, Arrow Keys, and R instant restart.
- * Uses physical KeyboardEvent.code ('KeyW', 'KeyR', etc.) so controls work identically
- * across English, Russian, and Kazakh keyboard layouts.
+ * Hardware-layout-agnostic input controller supporting WASD, Arrow Keys, Space, R,
+ * 1/2/3 upgrade selection, M mute toggle, and Enter/Space start confirm.
  */
 export class InputManager {
   private readonly pressedCodes = new Set<string>();
   private restartJustPressed = false;
   private actionJustPressed = false;
+  private confirmJustPressed = false;
+  private muteJustPressed = false;
+  private numberChoice: 1 | 2 | 3 | null = null;
   private readonly moveVec = new Phaser.Math.Vector2(0, 0);
 
   private readonly onKeyDown: (e: KeyboardEvent) => void;
@@ -33,6 +35,20 @@ export class InputManager {
         }
         if (e.code === 'Space') {
           this.actionJustPressed = true;
+          this.confirmJustPressed = true;
+        }
+        if (e.code === 'Enter') {
+          this.confirmJustPressed = true;
+        }
+        if (e.code === 'KeyM') {
+          this.muteJustPressed = true;
+        }
+        if (e.code === 'Digit1' || e.code === 'Numpad1') {
+          this.numberChoice = 1;
+        } else if (e.code === 'Digit2' || e.code === 'Numpad2') {
+          this.numberChoice = 2;
+        } else if (e.code === 'Digit3' || e.code === 'Numpad3') {
+          this.numberChoice = 3;
         }
       }
 
@@ -91,6 +107,34 @@ export class InputManager {
       return true;
     }
     return false;
+  }
+
+  public consumeConfirmPressed(): boolean {
+    if (this.confirmJustPressed) {
+      this.confirmJustPressed = false;
+      return true;
+    }
+    return false;
+  }
+
+  public consumeMutePressed(): boolean {
+    if (this.muteJustPressed) {
+      this.muteJustPressed = false;
+      return true;
+    }
+    return false;
+  }
+
+  public consumeNumberChoice(): 1 | 2 | 3 | null {
+    const val = this.numberChoice;
+    this.numberChoice = null;
+    return val;
+  }
+
+  public clearTransientTriggers(): void {
+    this.actionJustPressed = false;
+    this.confirmJustPressed = false;
+    this.numberChoice = null;
   }
 
   public destroy(): void {
