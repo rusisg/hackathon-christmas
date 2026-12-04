@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { audioManager } from '../audio/AudioManager';
 import {
+  DifficultyMode,
+  DIFFICULTY_CONFIG,
   PALETTE,
   PLAYER_CONFIG,
   RUN_DURATION_SECONDS,
@@ -9,15 +11,20 @@ import {
 } from '../constants';
 import { Enemy, EnemyPool } from '../entities/Enemy';
 import { Player } from '../entities/Player';
+import { QurtPool } from '../entities/QurtPool';
 import { Snowball } from '../entities/Snowball';
 import {
   SnowWallParticleKey,
   SnowWallProjectile,
 } from '../entities/SnowWallProjectile';
 import { XpGemPool } from '../entities/XpGem';
-import { UpgradeId, i18n } from '../i18n/i18n';
+import { StoryActKey, UpgradeId, i18n } from '../i18n/i18n';
 import { InputManager } from '../systems/InputManager';
-import { loadBestRecord, recordRun } from '../systems/ScoreStorage';
+import {
+  loadBestRecord,
+  loadLeaderboard,
+  recordRun,
+} from '../systems/ScoreStorage';
 import { SnowGrid } from '../systems/SnowGrid';
 import { UpgradeCardOption, UpgradeSystem } from '../systems/UpgradeSystem';
 import { WaveManager } from '../systems/WaveManager';
@@ -27,7 +34,21 @@ type RunState = 'title' | 'playing' | 'levelup' | 'victory' | 'gameover';
 
 interface SceneInitData {
   autoStart?: boolean;
+  difficulty?: DifficultyMode;
 }
+
+interface BaursakPickup {
+  x: number;
+  y: number;
+  bobPhase: number;
+  sprite: Phaser.GameObjects.Image;
+  shadow: Phaser.GameObjects.Image;
+}
+
+const TERRIKON_X = 1056;
+const TERRIKON_Y = 544;
+const YURT_X = 544;
+const YURT_Y = 992;
 
 type PooledParticleKey = SnowWallParticleKey | 'px_purple';
 
@@ -59,6 +80,7 @@ interface ShockwaveRing {
  */
 export class GameScene extends Phaser.Scene {
   private autoStart = false;
+  private difficulty: DifficultyMode = 'normal';
   private runState: RunState = 'title';
 
   private snowGrid!: SnowGrid;
@@ -67,8 +89,10 @@ export class GameScene extends Phaser.Scene {
   private inputManager!: InputManager;
   private enemyPool!: EnemyPool;
   private xpGemPool!: XpGemPool;
+  private qurtPool!: QurtPool;
   private waveManager!: WaveManager;
   private upgradeSystem!: UpgradeSystem;
+  private shanyrakAuraSprite!: Phaser.GameObjects.Image;
 
   private activeSnowWalls: SnowWallProjectile[] = [];
   private floatingTexts: FloatingTextSlot[] = [];
@@ -102,10 +126,17 @@ export class GameScene extends Phaser.Scene {
   private level = 1;
   private kills = 0;
   private snowRamsPunched = 0;
+  private bonusScore = 0;
   private hitStopTimer = 0;
 
   private frostShockwaveCooldown = 0;
   private buranTimer = 0;
+  private dombraTimer = 0;
+  private shanyrakTickTimer = 0;
+  private terrikonCooldown = 0;
+  private yurtCooldown = 0;
+  private baursakPickup: BaursakPickup | null = null;
+  private readonly triggeredActs = new Set<StoryActKey>();
 
   constructor() {
     super({ key: 'GameScene' });
@@ -113,6 +144,7 @@ export class GameScene extends Phaser.Scene {
 
   public init(data?: SceneInitData): void {
     this.autoStart = Boolean(data?.autoStart);
+    this.difficulty = data?.difficulty ?? uiManager.getSelectedDifficulty();
   }
 
   public create(): void {
@@ -122,9 +154,16 @@ export class GameScene extends Phaser.Scene {
     this.level = 1;
     this.kills = 0;
     this.snowRamsPunched = 0;
+    this.bonusScore = 0;
     this.hitStopTimer = 0;
     this.frostShockwaveCooldown = 0;
     this.buranTimer = 0;
+    this.dombraTimer = 0;
+    this.shanyrakTickTimer = 0;
+    this.terrikonCooldown = 0;
+    this.yurtCooldown = 0;
+    this.baursakPickup = null;
+    this.triggeredActs.clear();
 
     this.tutMovedDone = false;
     this.tutRolledDone = false;
@@ -159,7 +198,15 @@ export class GameScene extends Phaser.Scene {
     this.snowball = new Snowball(this, this.player.x, this.player.y);
     this.enemyPool = new EnemyPool(this, 100);
     this.xpGemPool = new XpGemPool(this, 120);
-    this.waveManager = new WaveManager();
+    this.qurtPool = new QurtPool(this, 16);
+    this.waveManager = new WaveManager(this.difficulty);
+
+    this.shanyrakAuraSprite = this.add
+      .image(this.player.x, this.player.y, 'shanyrak_ring')
+      .setOrigin(0.5, 0.5)
+      .setDepth(3)
+      .setAlpha(0.76)
+      .setVisible(false);
 
     this.initFloatingTextPool();
     this.initPooledParticleEmitters();
@@ -197,6 +244,17 @@ export class GameScene extends Phaser.Scene {
       this.restartRun();
     });
 
+    uiManager.setTouchInputHandlers(
+      (dx, dy) => {
+        this.inputManager.setVirtualMove(dx, dy);
+      },
+      () => {
+        if (this.runState === 'playing') {
+          this.inputManager.triggerVirtualAction();
+        }
+      }
+    );
+
     const onResize = (gameSize: Phaser.Structs.Size): void => {
       const z = this.applyResponsiveCameraZoom(gameSize.width, gameSize.height);
       this.updateSnowfallBounds(gameSize.width, gameSize.height, z);
@@ -214,11 +272,18 @@ export class GameScene extends Phaser.Scene {
       this.shockwaveRings.length = 0;
       this.enemyPool.destroy();
       this.xpGemPool.destroy();
+      this.qurtPool.destroy();
+      this.shanyrakAuraSprite.destroy();
       this.player.destroy();
       for (const ft of this.floatingTexts) ft.text.destroy();
       this.floatingTexts.length = 0;
       for (const emitter of Object.values(this.pooledEmitters)) {
         emitter.destroy();
+      }
+      if (this.baursakPickup) {
+        this.baursakPickup.sprite.destroy();
+        this.baursakPickup.shadow.destroy();
+        this.baursakPickup = null;
       }
     });
 
@@ -231,7 +296,10 @@ export class GameScene extends Phaser.Scene {
       this.setTutorialVisibility(false);
       uiManager.showStartScreen(
         loadBestRecord(),
+        loadLeaderboard(),
         () => {
+          this.difficulty = uiManager.getSelectedDifficulty();
+          this.waveManager = new WaveManager(this.difficulty);
           this.beginActivePlay();
         },
         () => {
@@ -247,15 +315,20 @@ export class GameScene extends Phaser.Scene {
     this.runState = 'playing';
     this.inputManager.clearTransientTriggers();
     uiManager.hideStartScreen();
+    uiManager.setPlayingActive(true);
     audioManager.startBgm();
     this.refreshTutorialLabels();
     this.setTutorialVisibility(true);
+    this.triggerStoryAct('act1');
   }
 
   private restartRun(): void {
     audioManager.playRestartChime();
     uiManager.showRestartToast();
-    this.scene.restart({ autoStart: true });
+    this.scene.restart({
+      autoStart: true,
+      difficulty: uiManager.getSelectedDifficulty(),
+    });
   }
 
   private createTutorialPrompts(): void {
@@ -495,11 +568,19 @@ export class GameScene extends Phaser.Scene {
   }
 
   private createArenaScenery(): void {
+    // Interactive Karaganda Terrikon landmark northeast of central courtyard
     this.add
-      .sprite(1184, 304, 'pixel_terrikon', 0)
+      .sprite(TERRIKON_X, TERRIKON_Y, 'pixel_terrikon', 0)
       .setOrigin(0.5, 0.9)
-      .setDepth(304)
+      .setDepth(TERRIKON_Y)
       .play('terrikon_star');
+
+    // Festive Snowy Yurt landmark southwest of central courtyard
+    this.add
+      .sprite(YURT_X, YURT_Y, 'pixel_yurt', 0)
+      .setOrigin(0.5, 0.9)
+      .setDepth(YURT_Y)
+      .play('yurt_glow');
 
     const pineCoords: Array<{ x: number; y: number }> = [
       { x: 696, y: 888 },
@@ -705,6 +786,13 @@ export class GameScene extends Phaser.Scene {
 
     if (type === 'candle') {
       this.snowGrid.spawnTempHeatZone(ex, ey, 28, 4.0);
+      if (Math.random() < 0.28) {
+        this.qurtPool.spawn(ex, ey);
+      }
+    } else if (type === 'armored') {
+      if (Math.random() < 0.28) {
+        this.qurtPool.spawn(ex, ey);
+      }
     } else if (type === 'boss') {
       this.emitImpactBurst(ex, ey - 8, 'px_gold', 24, true);
       this.emitImpactBurst(ex, ey - 8, 'px_snow', 20, true);
@@ -726,13 +814,22 @@ export class GameScene extends Phaser.Scene {
     }
 
     const elapsedSeconds = RUN_DURATION_SECONDS - this.remainingSeconds;
-    const score =
+    const baseScore =
       this.kills * 25 +
       this.snowRamsPunched * 40 +
       Math.floor(elapsedSeconds) * 5 +
       (state === 'victory' ? 1500 : 0);
+    const score =
+      Math.round(baseScore * DIFFICULTY_CONFIG[this.difficulty].scoreMult) +
+      this.bonusScore;
 
-    const { isNewRecord } = recordRun(score, elapsedSeconds, this.kills);
+    const { isNewRecord, leaderboard, newEntryIndex } = recordRun(
+      score,
+      elapsedSeconds,
+      this.kills,
+      this.difficulty,
+      state === 'victory'
+    );
 
     uiManager.showEndScreen(state, {
       kills: this.kills,
@@ -741,6 +838,8 @@ export class GameScene extends Phaser.Scene {
       elapsedSeconds,
       score,
       isNewRecord,
+      leaderboard,
+      newEntryIndex,
     });
   }
 
@@ -822,6 +921,7 @@ export class GameScene extends Phaser.Scene {
     if (this.runState !== 'levelup') return;
     const effect = this.upgradeSystem.applyUpgrade(id);
     uiManager.hideLevelUpModal();
+    uiManager.setPlayingActive(true);
     this.pendingUpgradeCards = [];
     this.inputManager.clearTransientTriggers();
     this.runState = 'playing';
@@ -833,7 +933,7 @@ export class GameScene extends Phaser.Scene {
       this.spawnFloatingText(
         this.player.x,
         this.player.y - 18,
-        `+${healed} HP!`,
+        `+${healed} ${i18n.t().hpUnit}!`,
         '#4ADE80',
         0.95
       );
@@ -842,6 +942,11 @@ export class GameScene extends Phaser.Scene {
     if (effect.triggerBuranNow) {
       this.buranTimer = this.upgradeSystem.getModifiers().buranInterval;
       this.triggerKaragandaBuran();
+    }
+
+    if (effect.triggerDombraNow) {
+      this.dombraTimer = this.upgradeSystem.getModifiers().dombraInterval;
+      this.triggerDombraKuyWave();
     }
 
     this.syncHud();
@@ -989,6 +1094,201 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  private triggerStoryAct(actKey: StoryActKey): void {
+    if (this.triggeredActs.has(actKey)) return;
+    this.triggeredActs.add(actKey);
+    audioManager.playStoryChime();
+    uiManager.showStoryBanner(actKey);
+  }
+
+  private triggerDombraKuyWave(): void {
+    const mods = this.upgradeSystem.getModifiers();
+    if (mods.dombraLevel <= 0) return;
+
+    audioManager.playDombraKuy();
+    this.spawnShockwaveRing(
+      this.player.x,
+      this.player.y,
+      mods.dombraRadius,
+      PALETTE.HERO_SCARF,
+      PALETTE.HERO_GOLD,
+      0.32
+    );
+    this.emitImpactBurst(this.player.x, this.player.y - 3, 'px_gold', 6);
+    this.emitImpactBurst(this.player.x, this.player.y - 3, 'px_ice', 6);
+
+    const rSq = mods.dombraRadius * mods.dombraRadius;
+    const dmg = Math.round(mods.dombraDamage * this.player.getDamageMult());
+
+    this.enemyPool.forEachActive((enemy) => {
+      if (!enemy.active) return;
+      const dx = enemy.x - this.player.x;
+      const dy = enemy.y - this.player.y;
+      if (dx * dx + dy * dy <= rSq) {
+        const killed = enemy.applyHit(dmg, dx, dy, 150);
+        this.spawnFloatingText(enemy.x, enemy.y - 8, `${dmg}`, '#38E8FF');
+        if (killed) {
+          this.handleEnemyDeath(enemy);
+        }
+      }
+    });
+  }
+
+  private updateShanyrakAura(dt: number): void {
+    const mods = this.upgradeSystem.getModifiers();
+    if (mods.shanyrakLevel <= 0) {
+      if (this.shanyrakAuraSprite.visible) {
+        this.shanyrakAuraSprite.setVisible(false);
+      }
+      return;
+    }
+
+    this.shanyrakAuraSprite
+      .setVisible(true)
+      .setPosition(Math.round(this.player.x), Math.round(this.player.y))
+      .setScale(mods.shanyrakRadius / 34);
+    this.shanyrakAuraSprite.rotation += dt * 1.15;
+
+    this.shanyrakTickTimer -= dt;
+    if (this.shanyrakTickTimer > 0) return;
+    this.shanyrakTickTimer = 0.45;
+
+    const rSq = mods.shanyrakRadius * mods.shanyrakRadius;
+    const dmg = Math.round(
+      mods.shanyrakTickDamage * this.player.getDamageMult()
+    );
+
+    this.enemyPool.forEachActive((enemy) => {
+      if (!enemy.active) return;
+      const dx = enemy.x - this.player.x;
+      const dy = enemy.y - this.player.y;
+      if (dx * dx + dy * dy <= rSq) {
+        enemy.applyFreeze(0.55);
+        const killed = enemy.applyHit(dmg, dx, dy, 35);
+        this.spawnFloatingText(enemy.x, enemy.y - 6, `${dmg}`, '#FFD166');
+        if (killed) {
+          this.handleEnemyDeath(enemy);
+        }
+      }
+    });
+  }
+
+  private updateYurtLandmark(dt: number): void {
+    if (this.yurtCooldown > 0) {
+      this.yurtCooldown = Math.max(0, this.yurtCooldown - dt);
+      return;
+    }
+
+    const dx = this.player.x - YURT_X;
+    const dy = this.player.y - YURT_Y;
+    if (dx * dx + dy * dy <= 44 * 44) {
+      this.yurtCooldown = 22;
+      this.player.healFlat(15);
+      this.player.activateGoldenSurge(3.5);
+      audioManager.playBaursakSurge();
+      this.emitImpactBurst(YURT_X, YURT_Y - 12, 'px_gold', 10);
+      this.emitImpactBurst(YURT_X, YURT_Y - 12, 'px_ice', 8);
+      this.spawnFloatingText(
+        YURT_X,
+        YURT_Y - 30,
+        i18n.t().yurtHospitality,
+        '#FFD166',
+        1.35
+      );
+    }
+  }
+
+  private updateTerrikonEasterEgg(dt: number): void {
+    if (this.terrikonCooldown > 0) {
+      this.terrikonCooldown = Math.max(0, this.terrikonCooldown - dt);
+    }
+
+    if (this.terrikonCooldown <= 0 && !this.baursakPickup) {
+      const pdx = this.player.x - TERRIKON_X;
+      const pdy = this.player.y - TERRIKON_Y;
+      let triggered = pdx * pdx + pdy * pdy <= 52 * 52;
+
+      if (!triggered) {
+        for (let i = 0; i < this.activeSnowWalls.length; i++) {
+          const w = this.activeSnowWalls[i];
+          if (!w.active || w.state !== 'launched') continue;
+          const wdx = w.x - TERRIKON_X;
+          const wdy = w.y - TERRIKON_Y;
+          if (wdx * wdx + wdy * wdy <= 58 * 58) {
+            triggered = true;
+            break;
+          }
+        }
+      }
+
+      if (triggered) {
+        this.terrikonCooldown = 25;
+        audioManager.playBaursakSurge();
+        this.emitImpactBurst(TERRIKON_X, TERRIKON_Y - 12, 'px_ice', 10);
+        this.emitImpactBurst(TERRIKON_X, TERRIKON_Y - 12, 'px_gold', 10);
+        this.spawnFloatingText(
+          TERRIKON_X,
+          TERRIKON_Y - 32,
+          i18n.t().terrikonPopup,
+          '#38E8FF',
+          1.35
+        );
+
+        const px = TERRIKON_X;
+        const py = TERRIKON_Y + 24;
+        const shadow = this.add
+          .image(px, py + 4, 'px_shadow')
+          .setOrigin(0.5, 0.5)
+          .setDepth(5);
+        const sprite = this.add
+          .image(px, py, 'pickup_baursak')
+          .setOrigin(0.5, 0.5)
+          .setDepth(py + 2);
+
+        this.baursakPickup = {
+          x: px,
+          y: py,
+          bobPhase: 0,
+          sprite,
+          shadow,
+        };
+      }
+    }
+
+    if (this.baursakPickup) {
+      const p = this.baursakPickup;
+      p.bobPhase += dt * 4.5;
+      p.sprite.setPosition(
+        p.x,
+        p.y + Math.round(Math.sin(p.bobPhase) * 2)
+      );
+
+      const dx = this.player.x - p.x;
+      const dy = this.player.y - p.y;
+      if (dx * dx + dy * dy <= 18 * 18) {
+        const healed = this.player.healFlat(20);
+        this.player.addSnow(25);
+        this.bonusScore += 150;
+        audioManager.playBaursakSurge();
+        this.emitImpactBurst(p.x, p.y, 'px_gold', 10);
+        this.emitImpactBurst(p.x, p.y, 'px_ice', 6);
+
+        const s = i18n.t();
+        this.spawnFloatingText(
+          p.x,
+          p.y - 12,
+          `${s.baursakPickupBanner} +${healed} ${s.hpUnit} +150`,
+          '#FFD166',
+          1.25
+        );
+
+        p.sprite.destroy();
+        p.shadow.destroy();
+        this.baursakPickup = null;
+      }
+    }
+  }
+
   private syncHud(): void {
     uiManager.setTimer(this.remainingSeconds);
     uiManager.setVitals(
@@ -1090,6 +1390,23 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
+    // Dombra Kuy rhythmic pentatonic wave
+    if (mods.dombraLevel > 0) {
+      this.dombraTimer -= dt;
+      if (this.dombraTimer <= 0) {
+        this.dombraTimer = mods.dombraInterval;
+        this.triggerDombraKuyWave();
+      }
+    }
+
+    // Shanyrak Frost Aura under Nutcracker
+    this.updateShanyrakAura(dt);
+
+    // 4-Act Non-Blocking Story Dialogue Beats
+    if (this.remainingSeconds <= 165) this.triggerStoryAct('act2');
+    if (this.remainingSeconds <= 90) this.triggerStoryAct('act3');
+    if (this.remainingSeconds <= 30) this.triggerStoryAct('act4');
+
     // Rolling Snowball
     this.snowball.update(
       dt,
@@ -1110,6 +1427,10 @@ export class GameScene extends Phaser.Scene {
         this.activeSnowWalls.splice(i, 1);
       }
     }
+
+    // Karaganda Terrikon & Snowy Yurt Landmarks
+    this.updateTerrikonEasterEgg(dt);
+    this.updateYurtLandmark(dt);
 
     // Dynamic Heat Zones & Refreezing Puddles
     this.snowGrid.update(dt);
@@ -1136,6 +1457,25 @@ export class GameScene extends Phaser.Scene {
 
     // Combat Collisions
     this.resolveCombatCollisions(time);
+
+    // Qurt Drops (+30% Snow + 50 Score)
+    const collectedQurty = this.qurtPool.update(dt, this.player.x, this.player.y);
+    if (collectedQurty.length > 0) {
+      audioManager.playQurtPickup();
+      for (let i = 0; i < collectedQurty.length; i++) {
+        const q = collectedQurty[i];
+        this.player.addSnow(30);
+        this.bonusScore += 50;
+        this.emitImpactBurst(q.x, q.y, 'px_snow', 4);
+        this.spawnFloatingText(
+          q.x,
+          q.y - 10,
+          i18n.t().qurtPickup,
+          '#EAF6FF',
+          0.95
+        );
+      }
+    }
 
     // Magnetic XP Gems -> Pause & Open 3-Card Level-Up Modal
     const gainedXp = this.xpGemPool.update(dt, this.player.x, this.player.y);

@@ -28,12 +28,20 @@ export interface UpgradeModifiers {
   buranRadius: number;
   buranDamage: number;
   buranFreezeDuration: number;
+  dombraLevel: number;
+  dombraInterval: number;
+  dombraRadius: number;
+  dombraDamage: number;
+  shanyrakLevel: number;
+  shanyrakRadius: number;
+  shanyrakTickDamage: number;
 }
 
 export interface UpgradeApplyEffect {
   healPct: number;
   surgeSeconds: number;
   triggerBuranNow: boolean;
+  triggerDombraNow: boolean;
 }
 
 interface UpgradeDefinition {
@@ -132,6 +140,43 @@ const UPGRADE_DEFINITIONS: readonly UpgradeDefinition[] = [
     </svg>`,
   },
   {
+    id: 'dombra_kuy',
+    maxLevel: 5,
+    isConsumable: false,
+    accentColor: '#38E8FF',
+    iconSvg: `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <rect x="11" y="1" width="3" height="2" fill="#FFD166"/>
+      <rect x="9" y="2" width="3" height="2" fill="#8D5524"/>
+      <rect x="7" y="4" width="3" height="3" fill="#B0723C"/>
+      <rect x="4" y="6" width="6" height="8" fill="#111629"/>
+      <rect x="3" y="8" width="8" height="5" fill="#111629"/>
+      <rect x="4" y="8" width="6" height="5" fill="#B0723C"/>
+      <rect x="5" y="9" width="4" height="3" fill="#FFD166"/>
+      <rect x="6" y="10" width="2" height="1" fill="#111629"/>
+      <rect x="1" y="5" width="2" height="2" fill="#38E8FF"/>
+      <rect x="12" y="11" width="2" height="2" fill="#38E8FF"/>
+    </svg>`,
+  },
+  {
+    id: 'shanyrak_aura',
+    maxLevel: 5,
+    isConsumable: false,
+    accentColor: '#FFD166',
+    iconSvg: `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <rect x="4" y="1" width="8" height="14" fill="#111629"/>
+      <rect x="1" y="4" width="14" height="8" fill="#111629"/>
+      <rect x="3" y="2" width="10" height="12" fill="#38E8FF"/>
+      <rect x="2" y="3" width="12" height="10" fill="#38E8FF"/>
+      <rect x="4" y="3" width="8" height="10" fill="#192138"/>
+      <rect x="3" y="4" width="10" height="8" fill="#192138"/>
+      <rect x="5" y="3" width="6" height="10" fill="#FFD166"/>
+      <rect x="3" y="5" width="10" height="6" fill="#FFD166"/>
+      <rect x="5" y="5" width="6" height="6" fill="#192138"/>
+      <rect x="7" y="4" width="2" height="8" fill="#FFF7D6"/>
+      <rect x="4" y="7" width="8" height="2" fill="#FFF7D6"/>
+    </svg>`,
+  },
+  {
     id: 'hot_tea_baursak',
     maxLevel: 99,
     isConsumable: true,
@@ -158,6 +203,8 @@ export class UpgradeSystem {
     twin_wall_punch: 0,
     karaganda_buran: 0,
     hot_tea_baursak: 0,
+    dombra_kuy: 0,
+    shanyrak_aura: 0,
   };
 
   public reset(): void {
@@ -168,6 +215,8 @@ export class UpgradeSystem {
       twin_wall_punch: 0,
       karaganda_buran: 0,
       hot_tea_baursak: 0,
+      dombra_kuy: 0,
+      shanyrak_aura: 0,
     };
   }
 
@@ -183,7 +232,6 @@ export class UpgradeSystem {
     const nonConsumables = eligible.filter((d) => !d.isConsumable);
     const consumables = eligible.filter((d) => d.isConsumable);
 
-    // Shuffle non-consumables so every run offers exciting builds
     for (let i = nonConsumables.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       const tmp = nonConsumables[i];
@@ -193,7 +241,6 @@ export class UpgradeSystem {
 
     const pool = [...nonConsumables];
     if (consumables.length > 0) {
-      // Mix Hot Tea & Baursak into the roll pool (guaranteed filler if maxed out)
       const insertIdx = Math.min(
         pool.length,
         Math.floor(Math.random() * (pool.length + 1))
@@ -234,6 +281,7 @@ export class UpgradeSystem {
         healPct: 0.35,
         surgeSeconds: 4.0,
         triggerBuranNow: false,
+        triggerDombraNow: false,
       };
     }
 
@@ -242,6 +290,16 @@ export class UpgradeSystem {
         healPct: 0,
         surgeSeconds: 0,
         triggerBuranNow: true,
+        triggerDombraNow: false,
+      };
+    }
+
+    if (id === 'dombra_kuy' && prev === 0) {
+      return {
+        healPct: 0,
+        surgeSeconds: 0,
+        triggerBuranNow: false,
+        triggerDombraNow: true,
       };
     }
 
@@ -249,6 +307,7 @@ export class UpgradeSystem {
       healPct: 0,
       surgeSeconds: 0,
       triggerBuranNow: false,
+      triggerDombraNow: false,
     };
   }
 
@@ -258,6 +317,8 @@ export class UpgradeSystem {
     const mega = this.levels.mega_snow_ram;
     const twin = this.levels.twin_wall_punch;
     const buran = this.levels.karaganda_buran;
+    const dombra = this.levels.dombra_kuy;
+    const shanyrak = this.levels.shanyrak_aura;
 
     return {
       snowballRadiusMult: 1 + roller * 0.18,
@@ -281,6 +342,15 @@ export class UpgradeSystem {
       buranRadius: buran > 0 ? 110 + buran * 22 : 0,
       buranDamage: buran > 0 ? 28 + buran * 14 : 0,
       buranFreezeDuration: 2.2,
+
+      dombraLevel: dombra,
+      dombraInterval: dombra > 0 ? Math.max(2.2, 4.4 - (dombra - 1) * 0.45) : 99,
+      dombraRadius: dombra > 0 ? 84 + dombra * 16 : 0,
+      dombraDamage: dombra > 0 ? 20 + dombra * 10 : 0,
+
+      shanyrakLevel: shanyrak,
+      shanyrakRadius: shanyrak > 0 ? 34 + shanyrak * 7 : 0,
+      shanyrakTickDamage: shanyrak > 0 ? 8 + shanyrak * 5 : 0,
     };
   }
 }

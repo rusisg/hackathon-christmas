@@ -82,6 +82,36 @@ export const PALETTE = {
 
 export type TerrainZone = 'snow' | 'deep_snow' | 'ice' | 'heat';
 
+export type DifficultyMode = 'normal' | 'hardcore';
+
+export interface DifficultySettings {
+  enemyHpMult: number;
+  enemySpeedMult: number;
+  spawnIntervalMult: number;
+  bossHp: number;
+  bossLanternCd: number;
+  scoreMult: number;
+}
+
+export const DIFFICULTY_CONFIG: Record<DifficultyMode, DifficultySettings> = {
+  normal: {
+    enemyHpMult: 1.0,
+    enemySpeedMult: 1.0,
+    spawnIntervalMult: 1.0,
+    bossHp: 1450,
+    bossLanternCd: 2.1,
+    scoreMult: 1.0,
+  },
+  hardcore: {
+    enemyHpMult: 1.25,
+    enemySpeedMult: 1.18,
+    spawnIntervalMult: 0.78,
+    bossHp: 2150,
+    bossLanternCd: 1.55,
+    scoreMult: 1.5,
+  },
+};
+
 export const PLAYER_CONFIG = {
   BASE_SPEED: 122, // ~7.6 tiles/sec at crisp integer zoom=3
   DEEP_SNOW_SPEED_MULT: 0.88,

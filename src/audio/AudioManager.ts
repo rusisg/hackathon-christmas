@@ -183,6 +183,29 @@ export class AudioManager {
     });
   }
 
+  /** Pentatonic Kazakh Dombra kuy-inspired pluck arpeggio */
+  public playDombraKuy(): void {
+    if (!this.canPlay('dombra_kuy', 65)) return;
+    const notes = [293.66, 440.0, 392.0, 440.0, 587.33];
+    notes.forEach((f, idx) => {
+      this.playTone('triangle', f, f * 0.99, 0.095, 0.055, idx * 0.045);
+    });
+  }
+
+  /** Playful bright double-pip chime for Qurt pickups */
+  public playQurtPickup(): void {
+    if (!this.canPlay('qurt_pickup', 65)) return;
+    this.playTone('square', 659.25, 880, 0.075, 0.04, 0);
+    this.playTone('triangle', 987.77, 1174.66, 0.09, 0.045, 0.05);
+  }
+
+  /** Gentle retro RPG dialogue chime for 4-Act Story Banners */
+  public playStoryChime(): void {
+    if (!this.canPlay('story_chime', 200)) return;
+    this.playTone('triangle', 587.33, 659.25, 0.09, 0.035, 0);
+    this.playTone('triangle', 783.99, 783.99, 0.1, 0.035, 0.06);
+  }
+
   /** Chunky low snow-thump when slamming down the Snow Barricade */
   public playWallBuild(): void {
     if (!this.canPlay('wall_build', 65)) return;

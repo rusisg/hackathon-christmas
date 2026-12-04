@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 
 /**
  * Hardware-layout-agnostic input controller supporting WASD, Arrow Keys, Space, R,
- * 1/2/3 upgrade selection, M mute toggle, and Enter/Space start confirm.
+ * 1/2/3 upgrade selection, M mute toggle, Enter/Space start confirm,
+ * and mobile Virtual Thumbstick + Action button inputs.
  */
 export class InputManager {
   private readonly pressedCodes = new Set<string>();
@@ -11,6 +12,8 @@ export class InputManager {
   private confirmJustPressed = false;
   private muteJustPressed = false;
   private numberChoice: 1 | 2 | 3 | null = null;
+  private virtualMoveX = 0;
+  private virtualMoveY = 0;
   private readonly moveVec = new Phaser.Math.Vector2(0, 0);
 
   private readonly onKeyDown: (e: KeyboardEvent) => void;
@@ -61,6 +64,8 @@ export class InputManager {
 
     this.onBlur = (): void => {
       this.pressedCodes.clear();
+      this.virtualMoveX = 0;
+      this.virtualMoveY = 0;
     };
 
     window.addEventListener('keydown', this.onKeyDown);
@@ -68,7 +73,16 @@ export class InputManager {
     window.addEventListener('blur', this.onBlur);
   }
 
-  /** Normalized movement vector in [-1, 1] for WASD + Arrow keys */
+  public setVirtualMove(dx: number, dy: number): void {
+    this.virtualMoveX = dx;
+    this.virtualMoveY = dy;
+  }
+
+  public triggerVirtualAction(): void {
+    this.actionJustPressed = true;
+  }
+
+  /** Normalized movement vector in [-1, 1] combining keyboard & virtual thumbstick */
   public getMovementVector(): Phaser.Math.Vector2 {
     let dx = 0;
     let dy = 0;
@@ -84,6 +98,11 @@ export class InputManager {
     }
     if (this.pressedCodes.has('KeyS') || this.pressedCodes.has('ArrowDown')) {
       dy += 1;
+    }
+
+    if (Math.hypot(this.virtualMoveX, this.virtualMoveY) > 0.05) {
+      dx += this.virtualMoveX;
+      dy += this.virtualMoveY;
     }
 
     this.moveVec.set(dx, dy);
@@ -135,6 +154,8 @@ export class InputManager {
     this.actionJustPressed = false;
     this.confirmJustPressed = false;
     this.numberChoice = null;
+    this.virtualMoveX = 0;
+    this.virtualMoveY = 0;
   }
 
   public destroy(): void {

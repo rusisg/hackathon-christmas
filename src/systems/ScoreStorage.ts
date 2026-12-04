@@ -1,10 +1,22 @@
+import { DifficultyMode } from '../constants';
+
 export interface BestRecord {
   bestScore: number;
   bestTimeSeconds: number;
   bestKills: number;
 }
 
-const STORAGE_KEY = 'nutcracker_snowstorm_best_v1';
+export interface TopScoreEntry {
+  score: number;
+  kills: number;
+  mode: DifficultyMode;
+  elapsedSeconds: number;
+  victory: boolean;
+}
+
+const BEST_STORAGE_KEY = 'nutcracker_snowstorm_best_v1';
+const LEADERBOARD_STORAGE_KEY = 'nutcracker_snowstorm_leaderboard_v1';
+const MAX_LEADERBOARD_ENTRIES = 5;
 
 const EMPTY_RECORD: BestRecord = {
   bestScore: 0,
@@ -14,7 +26,7 @@ const EMPTY_RECORD: BestRecord = {
 
 export function loadBestRecord(): BestRecord {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(BEST_STORAGE_KEY);
     if (!raw) return { ...EMPTY_RECORD };
     const parsed = JSON.parse(raw) as Partial<BestRecord>;
     return {
@@ -30,11 +42,45 @@ export function loadBestRecord(): BestRecord {
   }
 }
 
+export function loadLeaderboard(): TopScoreEntry[] {
+  try {
+    const raw = window.localStorage.getItem(LEADERBOARD_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    const cleaned: TopScoreEntry[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object') continue;
+      const obj = item as Partial<TopScoreEntry>;
+      cleaned.push({
+        score: typeof obj.score === 'number' ? obj.score : 0,
+        kills: typeof obj.kills === 'number' ? obj.kills : 0,
+        mode: obj.mode === 'hardcore' ? 'hardcore' : 'normal',
+        elapsedSeconds:
+          typeof obj.elapsedSeconds === 'number' ? obj.elapsedSeconds : 0,
+        victory: Boolean(obj.victory),
+      });
+    }
+    return cleaned
+      .sort((a, b) => b.score - a.score)
+      .slice(0, MAX_LEADERBOARD_ENTRIES);
+  } catch {
+    return [];
+  }
+}
+
 export function recordRun(
   score: number,
   elapsedSeconds: number,
-  kills: number
-): { isNewRecord: boolean; record: BestRecord } {
+  kills: number,
+  mode: DifficultyMode,
+  victory: boolean
+): {
+  isNewRecord: boolean;
+  record: BestRecord;
+  leaderboard: TopScoreEntry[];
+  newEntryIndex: number;
+} {
   const prev = loadBestRecord();
   const safeScore = Math.max(0, Math.round(score));
   const safeTime = Math.max(0, Math.floor(elapsedSeconds));
@@ -47,13 +93,35 @@ export function recordRun(
     bestKills: Math.max(prev.bestKills, safeKills),
   };
 
+  const entry: TopScoreEntry = {
+    score: safeScore,
+    kills: safeKills,
+    mode,
+    elapsedSeconds: safeTime,
+    victory,
+  };
+
+  const existing = loadLeaderboard();
+  const combined = [...existing, entry].sort((a, b) => b.score - a.score);
+  const trimmed = combined.slice(0, MAX_LEADERBOARD_ENTRIES);
+  const newEntryIndex = trimmed.indexOf(entry);
+
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    window.localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(next));
+    window.localStorage.setItem(
+      LEADERBOARD_STORAGE_KEY,
+      JSON.stringify(trimmed)
+    );
   } catch {
     // Ignore storage quota/private mode errors cleanly
   }
 
-  return { isNewRecord, record: next };
+  return {
+    isNewRecord,
+    record: next,
+    leaderboard: trimmed,
+    newEntryIndex,
+  };
 }
 
 export function formatMmSs(seconds: number): string {

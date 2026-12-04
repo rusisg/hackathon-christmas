@@ -24,6 +24,10 @@ export class BootScene extends Phaser.Scene {
     this.createWaterPuddleSheet();
     this.createBossLanternSheet();
     this.createXpGemTextures();
+    this.createBaursakPickupTexture();
+    this.createQurtPickupTexture();
+    this.createYurtSheet();
+    this.createShanyrakRingTexture();
     this.createBrazierFireSheet();
     this.createHeatGlowSheet();
     this.createPineTreeSheet();
@@ -1600,6 +1604,218 @@ export class BootScene extends Phaser.Scene {
       );
       gold.tex.refresh();
     }
+  }
+
+  private createBaursakPickupTexture(): void {
+    const surface = this.createCanvas('pickup_baursak', 16, 16);
+    if (!surface) return;
+    const { tex, ctx } = surface;
+
+    // Steaming turquoise Kazakh piala tea bowl beside golden puffed Baursak
+    this.drawPixelGrid(
+      ctx,
+      [
+        '....W.....W.....',
+        '.....W...W......',
+        '................',
+        '..OOOOOOOOOO....',
+        '.OCCCCCCCCCCO...',
+        '.OCGGGGGGGGCO...',
+        '.OCBBBBBBBBCOOOO',
+        '..OCCCCCCCCBYYYO',
+        '..OCCCCCCCCBGGGO',
+        '...OCCCCCCBGGGGO',
+        '....OOOOOOBGGADO',
+        '....OGGGGOOAAADO',
+        '.....OOOO.OOOOO.',
+        '................',
+        '................',
+        '................',
+      ],
+      {
+        O: '#111629',
+        W: '#EAF6FF',
+        C: '#38E8FF',
+        G: PALETTE.HERO_GOLD_HEX,
+        B: '#1CC8E8',
+        Y: '#FFF7D6',
+        A: PALETTE.HEAT_AMBER_HEX,
+        D: '#C96D12',
+      },
+      0,
+      1
+    );
+    tex.refresh();
+  }
+
+  private createQurtPickupTexture(): void {
+    const surface = this.createCanvas('pickup_qurt', 10, 10);
+    if (!surface) return;
+    const { tex, ctx } = surface;
+
+    this.drawPixelGrid(
+      ctx,
+      [
+        '..OOOOOO..',
+        '.OWWWWWBO.',
+        'OWWWWWWWBO',
+        'OWWBBBBBSO',
+        'OBBBBBSSSO',
+        'OBBBBSSSSO',
+        '.OSSSSSSO.',
+        '..OOOOOO..',
+      ],
+      {
+        O: '#111629',
+        W: '#FFFFFF',
+        B: '#FFF7E6',
+        S: '#CBD5E1',
+      },
+      0,
+      1
+    );
+    tex.refresh();
+  }
+
+  private createYurtSheet(): void {
+    // Festive Snowy Yurt (48x40 x 2 frames) with golden Shanyrak crown, Oyu-Ornek band & blinking lights
+    const frameW = 48;
+    const frameH = 40;
+    const frameCount = 2;
+    const surface = this.createCanvas(
+      'pixel_yurt',
+      frameW * frameCount,
+      frameH
+    );
+    if (!surface) return;
+    const { tex, ctx } = surface;
+
+    for (let f = 0; f < frameCount; f++) {
+      const ox = f * frameW;
+
+      // 1. Snow-dusted dome silhouette
+      for (let row = 0; row < 20; row++) {
+        const y = 5 + row;
+        const halfW = Math.min(22, Math.floor(Math.sqrt(row) * 4.9) + 3);
+        const x0 = 24 - halfW;
+        const w = halfW * 2;
+        ctx.fillStyle = '#111629';
+        ctx.fillRect(ox + x0 - 1, y, w + 2, 1);
+
+        for (let px = 0; px < w; px++) {
+          let col = '#EAF6FF';
+          if (row >= 12) col = '#CBE6FF';
+          else if (px > w - 5) col = '#B5D6FA';
+          // Turquoise & Gold Oyu-Ornek dome trim band
+          if (row === 16 || row === 17) {
+            col = (px + row) % 4 < 2 ? '#38E8FF' : '#FFD166';
+          }
+          ctx.fillStyle = col;
+          ctx.fillRect(ox + x0 + px, y, 1, 1);
+        }
+      }
+
+      // 2. Cylindrical felt wall + Oyu-Ornek patterned frieze
+      ctx.fillStyle = '#111629';
+      ctx.fillRect(ox + 1, 25, 46, 13);
+      ctx.fillStyle = '#EAF6FF';
+      ctx.fillRect(ox + 2, 25, 44, 12);
+      ctx.fillStyle = '#CBE6FF';
+      ctx.fillRect(ox + 2, 33, 44, 4);
+
+      for (let px = 2; px < 46; px++) {
+        ctx.fillStyle = px % 4 < 2 ? '#38E8FF' : '#FFD166';
+        ctx.fillRect(ox + px, 27, 1, 2);
+      }
+
+      // 3. Carved warm wooden doorway
+      ctx.fillStyle = '#111629';
+      ctx.fillRect(ox + 18, 25, 12, 13);
+      ctx.fillStyle = '#8D5524';
+      ctx.fillRect(ox + 19, 26, 10, 11);
+      ctx.fillStyle = '#B0723C';
+      ctx.fillRect(ox + 20, 27, 8, 9);
+      ctx.fillStyle = '#FFD166';
+      ctx.fillRect(ox + 22, 30, 4, 3); // Warm glowing lantern inside doorway
+
+      // 4. Glowing Golden Shanyrak roof crown (top rows 1..6)
+      ctx.fillStyle = '#111629';
+      ctx.fillRect(ox + 16, 1, 16, 6);
+      ctx.fillStyle = f === 0 ? '#FFD166' : '#FFF7D6';
+      ctx.fillRect(ox + 17, 2, 14, 4);
+      ctx.fillStyle = '#FF9F1C';
+      ctx.fillRect(ox + 20, 3, 8, 2);
+      ctx.fillStyle = '#38E8FF';
+      ctx.fillRect(ox + 23, 2, 2, 4);
+
+      // 5. Blinking Festive Holiday Lights along the Oyu eaves
+      const colorsA = [
+        PALETTE.LIGHT_RED,
+        PALETTE.LIGHT_GOLD,
+        PALETTE.LIGHT_CYAN,
+        PALETTE.LIGHT_GREEN,
+      ];
+      for (let i = 0; i < 9; i++) {
+        const lx = 5 + i * 5;
+        const ly = i % 2 === 0 ? 22 : 24;
+        ctx.fillStyle = colorsA[(i + f * 2) % colorsA.length];
+        ctx.fillRect(ox + lx, ly, 2, 2);
+      }
+    }
+
+    this.registerHorizontalFrames(tex, frameCount, frameW, frameH);
+
+    if (!this.anims.exists('yurt_glow')) {
+      this.anims.create({
+        key: 'yurt_glow',
+        frames: this.anims.generateFrameNumbers('pixel_yurt', {
+          frames: [0, 1],
+        }),
+        frameRate: 2.2,
+        repeat: -1,
+      });
+    }
+  }
+
+  private createShanyrakRingTexture(): void {
+    const size = 72;
+    const surface = this.createCanvas('shanyrak_ring', size, size);
+    if (!surface) return;
+    const { tex, ctx } = surface;
+
+    const c = 35.5;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const dx = x - c;
+        const dy = y - c;
+        const r = Math.sqrt(dx * dx + dy * dy);
+
+        // Outer icy frost ring (r ~ 32..34)
+        if (r >= 31.5 && r <= 34.2) {
+          ctx.fillStyle = (x + y) % 2 === 0 ? '#38E8FF' : '#D8FFFF';
+          ctx.fillRect(x, y, 1, 1);
+          continue;
+        }
+
+        // Inner golden Shanyrak rim (r ~ 19..21.5)
+        if (r >= 18.8 && r <= 21.5) {
+          ctx.fillStyle = (x + y) % 3 === 0 ? '#FFF7D6' : '#FFD166';
+          ctx.fillRect(x, y, 1, 1);
+          continue;
+        }
+
+        // Shanyrak traditional cross-lattice spokes inside r < 19
+        if (r < 18.8) {
+          const onAxis = Math.abs(dx) < 1.2 || Math.abs(dy) < 1.2;
+          const onDiag = Math.abs(Math.abs(dx) - Math.abs(dy)) < 1.3;
+          if (onAxis || onDiag) {
+            ctx.fillStyle = '#FFD166';
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+      }
+    }
+    tex.refresh();
   }
 
   private createBrazierFireSheet(): void {

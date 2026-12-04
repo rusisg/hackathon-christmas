@@ -151,6 +151,16 @@ export class Player {
     return this.hp - prev;
   }
 
+  public healFlat(amount: number): number {
+    const prev = this.hp;
+    this.hp = Math.min(this.maxHp, this.hp + Math.max(0, Math.round(amount)));
+    return this.hp - prev;
+  }
+
+  public addSnow(amount: number): void {
+    this.snowMeter = Math.min(100, this.snowMeter + Math.max(0, amount));
+  }
+
   public activateGoldenSurge(seconds: number): void {
     this.goldenSurgeTimer = Math.max(this.goldenSurgeTimer, seconds);
     this.goldSparkEmitter.explode(14, Math.round(this.x), Math.round(this.y));

@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import {
   ARENA_PADDING,
+  DifficultyMode,
+  DIFFICULTY_CONFIG,
   ENEMY_CAP,
   PALETTE,
   WORLD_HEIGHT,
@@ -48,7 +50,14 @@ export class Enemy {
       .setActive(false);
   }
 
-  public spawn(id: number, type: EnemyType, x: number, y: number): void {
+  public spawn(
+    id: number,
+    type: EnemyType,
+    x: number,
+    y: number,
+    difficulty: DifficultyMode = 'normal'
+  ): void {
+    const diffCfg = DIFFICULTY_CONFIG[difficulty];
     this.id = id;
     this.active = true;
     this.type = type;
@@ -64,8 +73,8 @@ export class Enemy {
 
     switch (type) {
       case 'armored':
-        this.maxHp = 68;
-        this.speed = 38;
+        this.maxHp = Math.round(68 * diffCfg.enemyHpMult);
+        this.speed = Math.round(38 * diffCfg.enemySpeedMult);
         this.contactDamage = 14;
         this.radius = 9;
         this.xpValue = 25;
@@ -73,8 +82,8 @@ export class Enemy {
         animKey = 'mouse_armored_march';
         break;
       case 'candle':
-        this.maxHp = 34;
-        this.speed = 50;
+        this.maxHp = Math.round(34 * diffCfg.enemyHpMult);
+        this.speed = Math.round(50 * diffCfg.enemySpeedMult);
         this.contactDamage = 12;
         this.radius = 8;
         this.xpValue = 20;
@@ -82,8 +91,8 @@ export class Enemy {
         animKey = 'mouse_candle_run';
         break;
       case 'boss':
-        this.maxHp = 1450;
-        this.speed = 48;
+        this.maxHp = diffCfg.bossHp;
+        this.speed = Math.round(48 * diffCfg.enemySpeedMult);
         this.contactDamage = 22;
         this.radius = 16;
         this.xpValue = 500;
@@ -92,8 +101,8 @@ export class Enemy {
         shadowKey = 'px_shadow_lg';
         break;
       default:
-        this.maxHp = 22;
-        this.speed = 54;
+        this.maxHp = Math.round(22 * diffCfg.enemyHpMult);
+        this.speed = Math.round(54 * diffCfg.enemySpeedMult);
         this.contactDamage = 8;
         this.radius = 7;
         this.xpValue = 10;
@@ -214,6 +223,7 @@ export class EnemyPool {
   private bossPhase: BossPhase = 'stalk';
   private bossPhaseTimer = 2.5;
   private bossLanternTimer = 1.6;
+  private bossLanternCooldown = 2.1;
   private bossChargeDirX = 1;
   private bossChargeDirY = 0;
 
@@ -257,23 +267,33 @@ export class EnemyPool {
     return count;
   }
 
-  public spawnRegular(type: Exclude<EnemyType, 'boss'>, x: number, y: number): Enemy | null {
+  public spawnRegular(
+    type: Exclude<EnemyType, 'boss'>,
+    x: number,
+    y: number,
+    difficulty: DifficultyMode = 'normal'
+  ): Enemy | null {
     if (this.getActiveCount() >= ENEMY_CAP) return null;
     for (let i = 0; i < this.regularPool.length; i++) {
       const e = this.regularPool[i];
       if (!e.active) {
-        e.spawn(this.nextEnemyId++, type, x, y);
+        e.spawn(this.nextEnemyId++, type, x, y, difficulty);
         return e;
       }
     }
     return null;
   }
 
-  public spawnBoss(x: number, y: number): Enemy {
-    this.boss.spawn(this.nextEnemyId++, 'boss', x, y);
+  public spawnBoss(
+    x: number,
+    y: number,
+    difficulty: DifficultyMode = 'normal'
+  ): Enemy {
+    this.boss.spawn(this.nextEnemyId++, 'boss', x, y, difficulty);
     this.bossPhase = 'stalk';
     this.bossPhaseTimer = 2.5;
-    this.bossLanternTimer = 1.6;
+    this.bossLanternCooldown = DIFFICULTY_CONFIG[difficulty].bossLanternCd;
+    this.bossLanternTimer = 1.4;
     return this.boss;
   }
 
@@ -427,7 +447,7 @@ export class EnemyPool {
 
       this.bossLanternTimer -= dt;
       if (this.bossLanternTimer <= 0) {
-        this.bossLanternTimer = 2.1;
+        this.bossLanternTimer = this.bossLanternCooldown;
         this.launchBossLantern(playerX, playerY);
       }
 
