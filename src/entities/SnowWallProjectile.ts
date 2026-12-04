@@ -8,18 +8,31 @@ import {
 } from '../constants';
 import { SnowGrid } from '../systems/SnowGrid';
 
+export type SnowWallParticleKey = 'px_snow' | 'px_ice' | 'px_gold' | 'px_steam';
+
+export type PooledParticleCallback = (
+  x: number,
+  y: number,
+  key: SnowWallParticleKey,
+  count: number
+) => void;
+
 export interface SnowWallOptions {
   scaleMult: number;
   extraRange: number;
   carveRadius: number;
   damageMult: number;
+  emitParticles?: PooledParticleCallback;
 }
+
+const CARVE_MIN_DIST_SQ = 14 * 14;
 
 /**
  * Core Mechanic 3: BUILD & PUNCH Snow-Ram («Строить и Пробивать»).
  * Step 1 (0.09s): Slams a chunky pixel Snow Barricade Wall in front of the hero.
  * Step 2: Nutcracker punches it forward into a piercing Snow-Ram battering wave
- * that plows through mouse hordes and carves a #38E8FF crystal ice trail.
+ * that plows through mouse hordes and carves a #38E8FF crystal ice trail
+ * (throttled to every >= 14px moved, using pooled particles only).
  */
 export class SnowWallProjectile {
   public x: number;
@@ -28,6 +41,7 @@ export class SnowWallProjectile {
   public readonly dirY: number;
   public active = true;
   public state: 'building' | 'launched' = 'building';
+  public hasTriggeredImpactJuice = false;
   public readonly radius: number;
   public readonly damageMult: number;
 
@@ -41,10 +55,11 @@ export class SnowWallProjectile {
 
   private buildTimer = PLAYER_CONFIG.RAM_BUILD_DELAY;
   private distanceTraveled = 0;
-  private carveAccum = 0;
+  private lastCarveX = Number.NaN;
+  private lastCarveY = Number.NaN;
 
-  private readonly scene: Phaser.Scene;
   private readonly onLaunchCallback: (dirX: number) => void;
+  private readonly emitParticlesCallback?: PooledParticleCallback;
 
   constructor(
     scene: Phaser.Scene,
@@ -55,8 +70,8 @@ export class SnowWallProjectile {
     onLaunch: (dirX: number) => void,
     options?: Partial<SnowWallOptions>
   ) {
-    this.scene = scene;
     this.onLaunchCallback = onLaunch;
+    this.emitParticlesCallback = options?.emitParticles;
 
     const scaleMult = options?.scaleMult ?? 1;
     this.targetScale = scaleMult;
@@ -84,9 +99,9 @@ export class SnowWallProjectile {
       .setScale(0.75 * scaleMult)
       .setDepth(this.y);
 
-    // Step 1: Instant build thump & snow burst
+    // Step 1: Instant build thump & pooled snow burst
     audioManager.playWallBuild();
-    this.emitBurst('px_snow', 10, 46);
+    this.emitParticlesCallback?.(this.x, this.y, 'px_snow', 6);
     scene.tweens.add({
       targets: this.sprite,
       scaleX: scaleMult,
@@ -104,23 +119,15 @@ export class SnowWallProjectile {
     this.hitIds.add(enemyId);
   }
 
-  private emitBurst(textureKey: string, count: number, maxSpeed: number): void {
-    const emitter = this.scene.add
-      .particles(Math.round(this.x), Math.round(this.y), textureKey, {
-        speed: { min: 16, max: maxSpeed },
-        alpha: { start: 1, end: 0 },
-        lifespan: { min: 200, max: 360 },
-        emitting: false,
-      })
-      .setDepth(Math.round(this.y) + 12);
-    emitter.explode(count, Math.round(this.x), Math.round(this.y));
-    this.scene.time.delayedCall(400, () => emitter.destroy());
-  }
-
   public shatter(shatterToIce = false): void {
     if (!this.active) return;
     this.active = false;
-    this.emitBurst(shatterToIce ? 'px_ice' : 'px_snow', 14, 65);
+    this.emitParticlesCallback?.(
+      this.x,
+      this.y,
+      shatterToIce ? 'px_ice' : 'px_snow',
+      8
+    );
     this.destroy();
   }
 
@@ -134,10 +141,11 @@ export class SnowWallProjectile {
         this.sprite.setScale(this.targetScale);
         this.onLaunchCallback(this.dirX);
         audioManager.playWallPunch();
-        this.emitBurst('px_gold', 8, 55);
-        this.emitBurst('px_snow', 8, 48);
-        this.scene.cameras.main.shake(95, 0.0045);
+        this.emitParticlesCallback?.(this.x, this.y, 'px_gold', 5);
+        this.emitParticlesCallback?.(this.x, this.y, 'px_snow', 5);
         snowGrid.carveIceCircle(this.x, this.y, this.carveRadius);
+        this.lastCarveX = this.x;
+        this.lastCarveY = this.y;
       }
       return;
     }
@@ -146,17 +154,26 @@ export class SnowWallProjectile {
     this.x += this.dirX * step;
     this.y += this.dirY * step;
     this.distanceTraveled += step;
-    this.carveAccum += step;
 
-    if (this.carveAccum >= 16) {
-      this.carveAccum -= 16;
+    const dxCarve = this.x - this.lastCarveX;
+    const dyCarve = this.y - this.lastCarveY;
+    if (
+      Number.isNaN(this.lastCarveX) ||
+      dxCarve * dxCarve + dyCarve * dyCarve >= CARVE_MIN_DIST_SQ
+    ) {
       snowGrid.carveIceCircle(this.x, this.y, this.carveRadius);
+      this.lastCarveX = this.x;
+      this.lastCarveY = this.y;
     }
 
     if (snowGrid.isHeatAt(this.x, this.y)) {
       audioManager.playMeltSizzle();
-      this.emitBurst('px_steam', 12, 42);
-      snowGrid.spawnMeltPuddle(this.x, this.y, Math.max(24, this.carveRadius + 6));
+      this.emitParticlesCallback?.(this.x, this.y, 'px_steam', 6);
+      snowGrid.spawnMeltPuddle(
+        this.x,
+        this.y,
+        Math.max(24, this.carveRadius + 6)
+      );
       this.active = false;
       this.destroy();
       return;

@@ -10,7 +10,10 @@ import {
 import { Enemy, EnemyPool } from '../entities/Enemy';
 import { Player } from '../entities/Player';
 import { Snowball } from '../entities/Snowball';
-import { SnowWallProjectile } from '../entities/SnowWallProjectile';
+import {
+  SnowWallParticleKey,
+  SnowWallProjectile,
+} from '../entities/SnowWallProjectile';
 import { XpGemPool } from '../entities/XpGem';
 import { UpgradeId, i18n } from '../i18n/i18n';
 import { InputManager } from '../systems/InputManager';
@@ -25,6 +28,11 @@ type RunState = 'title' | 'playing' | 'levelup' | 'victory' | 'gameover';
 interface SceneInitData {
   autoStart?: boolean;
 }
+
+type PooledParticleKey = SnowWallParticleKey | 'px_purple';
+
+const MAX_FRAME_PARTICLES = 20;
+const IMPACT_JUICE_COOLDOWN_MS = 180;
 
 interface FloatingTextSlot {
   active: boolean;
@@ -64,8 +72,16 @@ export class GameScene extends Phaser.Scene {
 
   private activeSnowWalls: SnowWallProjectile[] = [];
   private floatingTexts: FloatingTextSlot[] = [];
+  private floatingTextCursor = 0;
   private shockwaveRings: ShockwaveRing[] = [];
   private pendingUpgradeCards: UpgradeCardOption[] = [];
+  private pooledEmitters!: Record<
+    PooledParticleKey,
+    Phaser.GameObjects.Particles.ParticleEmitter
+  >;
+  private frameParticlesEmitted = 0;
+  private lastHitStopAt = -1000;
+  private lastShakeAt = -1000;
 
   private snowOverlayNear!: Phaser.GameObjects.Particles.ParticleEmitter;
   private snowOverlayFar!: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -117,8 +133,12 @@ export class GameScene extends Phaser.Scene {
 
     this.activeSnowWalls = [];
     this.floatingTexts = [];
+    this.floatingTextCursor = 0;
     this.shockwaveRings = [];
     this.pendingUpgradeCards = [];
+    this.frameParticlesEmitted = 0;
+    this.lastHitStopAt = -1000;
+    this.lastShakeAt = -1000;
 
     this.upgradeSystem = new UpgradeSystem();
     uiManager.resetForNewRun();
@@ -142,6 +162,7 @@ export class GameScene extends Phaser.Scene {
     this.waveManager = new WaveManager();
 
     this.initFloatingTextPool();
+    this.initPooledParticleEmitters();
     this.createTutorialPrompts();
 
     // 4. Camera setup with crisp integer zoom (3x desktop, 2x compact) & roundPixels
@@ -196,6 +217,9 @@ export class GameScene extends Phaser.Scene {
       this.player.destroy();
       for (const ft of this.floatingTexts) ft.text.destroy();
       this.floatingTexts.length = 0;
+      for (const emitter of Object.values(this.pooledEmitters)) {
+        emitter.destroy();
+      }
     });
 
     // 7. Initial State: Start Screen Comic or Instant Restart into 'playing'
@@ -344,13 +368,19 @@ export class GameScene extends Phaser.Scene {
     duration = 0.55
   ): void {
     let slot: FloatingTextSlot | undefined;
-    for (let i = 0; i < this.floatingTexts.length; i++) {
-      if (!this.floatingTexts[i].active) {
-        slot = this.floatingTexts[i];
+    const len = this.floatingTexts.length;
+    for (let i = 0; i < len; i++) {
+      const idx = (this.floatingTextCursor + i) % len;
+      if (!this.floatingTexts[idx].active) {
+        slot = this.floatingTexts[idx];
+        this.floatingTextCursor = (idx + 1) % len;
         break;
       }
     }
-    if (!slot) slot = this.floatingTexts[0];
+    if (!slot) {
+      slot = this.floatingTexts[this.floatingTextCursor];
+      this.floatingTextCursor = (this.floatingTextCursor + 1) % len;
+    }
 
     slot.active = true;
     slot.elapsed = 0;
@@ -600,23 +630,64 @@ export class GameScene extends Phaser.Scene {
     this.snowSpawnBounds.width = spanW + 64;
   }
 
+  private initPooledParticleEmitters(): void {
+    const makePool = (
+      key: PooledParticleKey
+    ): Phaser.GameObjects.Particles.ParticleEmitter =>
+      this.add
+        .particles(0, 0, key, {
+          speed: { min: 14, max: 58 },
+          alpha: { start: 1, end: 0 },
+          lifespan: { min: 180, max: 320 },
+          emitting: false,
+        })
+        .setDepth(4000);
+
+    this.pooledEmitters = {
+      px_snow: makePool('px_snow'),
+      px_ice: makePool('px_ice'),
+      px_gold: makePool('px_gold'),
+      px_purple: makePool('px_purple'),
+      px_steam: makePool('px_steam'),
+    };
+  }
+
+  private triggerDebouncedShake(
+    nowMs: number,
+    duration = 85,
+    intensity = 0.004
+  ): void {
+    if (nowMs - this.lastShakeAt < IMPACT_JUICE_COOLDOWN_MS) return;
+    this.lastShakeAt = nowMs;
+    this.cameras.main.shake(duration, intensity);
+  }
+
+  private triggerDebouncedHitStop(nowMs: number): void {
+    if (nowMs - this.lastHitStopAt < IMPACT_JUICE_COOLDOWN_MS) return;
+    this.lastHitStopAt = nowMs;
+    this.hitStopTimer = 0.025;
+  }
+
   private emitImpactBurst(
     x: number,
     y: number,
-    textureKey: string,
+    textureKey: PooledParticleKey,
     count: number,
-    maxSpeed = 52
+    ignoreFrameCap = false
   ): void {
-    const emitter = this.add
-      .particles(Math.round(x), Math.round(y), textureKey, {
-        speed: { min: 14, max: maxSpeed },
-        alpha: { start: 1, end: 0 },
-        lifespan: { min: 180, max: 340 },
-        emitting: false,
-      })
-      .setDepth(Math.round(y) + 12);
-    emitter.explode(count, Math.round(x), Math.round(y));
-    this.time.delayedCall(380, () => emitter.destroy());
+    const allowed = ignoreFrameCap
+      ? count
+      : Math.min(count, MAX_FRAME_PARTICLES - this.frameParticlesEmitted);
+    if (allowed <= 0) return;
+
+    if (!ignoreFrameCap) {
+      this.frameParticlesEmitted += allowed;
+    }
+    this.pooledEmitters[textureKey].explode(
+      allowed,
+      Math.round(x),
+      Math.round(y)
+    );
   }
 
   private handleEnemyDeath(enemy: Enemy): void {
@@ -629,14 +700,14 @@ export class GameScene extends Phaser.Scene {
     this.kills += 1;
     this.xpGemPool.spawn(ex, ey, xpVal);
 
-    this.emitImpactBurst(ex, ey - 4, 'px_purple', 7, 54);
-    this.emitImpactBurst(ex, ey - 4, 'px_snow', 5, 42);
+    this.emitImpactBurst(ex, ey - 4, 'px_purple', 2);
+    this.emitImpactBurst(ex, ey - 4, 'px_snow', 1);
 
     if (type === 'candle') {
       this.snowGrid.spawnTempHeatZone(ex, ey, 28, 4.0);
     } else if (type === 'boss') {
-      this.emitImpactBurst(ex, ey - 8, 'px_gold', 24, 95);
-      this.emitImpactBurst(ex, ey - 8, 'px_snow', 20, 88);
+      this.emitImpactBurst(ex, ey - 8, 'px_gold', 24, true);
+      this.emitImpactBurst(ex, ey - 8, 'px_snow', 20, true);
       this.cameras.main.shake(260, 0.009);
       this.triggerEndState('victory');
     }
@@ -685,7 +756,7 @@ export class GameScene extends Phaser.Scene {
       PALETTE.ICE_GLINT,
       0.28
     );
-    this.emitImpactBurst(this.player.x, this.player.y, 'px_ice', 12, 68);
+    this.emitImpactBurst(this.player.x, this.player.y, 'px_ice', 10);
 
     const rSq = radius * radius;
     this.enemyPool.forEachActive((enemy) => {
@@ -716,8 +787,8 @@ export class GameScene extends Phaser.Scene {
       PALETTE.HERO_GOLD,
       0.42
     );
-    this.emitImpactBurst(this.player.x, this.player.y - 4, 'px_ice', 16, 90);
-    this.emitImpactBurst(this.player.x, this.player.y - 4, 'px_gold', 12, 82);
+    this.emitImpactBurst(this.player.x, this.player.y - 4, 'px_ice', 10);
+    this.emitImpactBurst(this.player.x, this.player.y - 4, 'px_gold', 8);
 
     const rSq = mods.buranRadius * mods.buranRadius;
     const dmg = Math.round(mods.buranDamage * this.player.getDamageMult());
@@ -803,12 +874,16 @@ export class GameScene extends Phaser.Scene {
         dy,
         (launchDirX) => {
           this.player.triggerPunchAnim(launchDirX);
+          this.triggerDebouncedShake(this.time.now, 85, 0.004);
         },
         {
           scaleMult: mods.ramScaleMult,
           extraRange: mods.ramRangeBonus,
           carveRadius: 16 + mods.ramIceWidthBonus,
           damageMult: mods.ramDamageMult,
+          emitParticles: (px, py, key, count) => {
+            this.emitImpactBurst(px, py, key, count);
+          },
         }
       );
       this.activeSnowWalls.push(wall);
@@ -844,7 +919,7 @@ export class GameScene extends Phaser.Scene {
           enemy.x,
           enemy.y - 4,
           onIce ? 'px_ice' : 'px_snow',
-          onIce ? 7 : 5
+          2
         );
         this.spawnFloatingText(
           enemy.x,
@@ -873,10 +948,14 @@ export class GameScene extends Phaser.Scene {
             (enemy.type === 'boss' ? 68 : 48) * dmgMult * wall.damageMult
           );
           const killed = enemy.applyHit(ramDmg, wall.dirX, wall.dirY, 215);
-          this.hitStopTimer = Math.max(this.hitStopTimer, 0.035);
+          if (!wall.hasTriggeredImpactJuice) {
+            wall.hasTriggeredImpactJuice = true;
+            this.triggerDebouncedHitStop(timeMs);
+            this.triggerDebouncedShake(timeMs, 80, 0.004);
+          }
           audioManager.playEnemyHit();
-          this.emitImpactBurst(enemy.x, enemy.y - 5, 'px_gold', 6, 62);
-          this.emitImpactBurst(enemy.x, enemy.y - 5, 'px_snow', 6, 54);
+          this.emitImpactBurst(enemy.x, enemy.y - 5, 'px_gold', 1);
+          this.emitImpactBurst(enemy.x, enemy.y - 5, 'px_snow', 1);
           this.spawnFloatingText(enemy.x, enemy.y - 10, `${ramDmg}!`, '#FFD166');
 
           if (enemy.type === 'boss') {
@@ -929,6 +1008,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   public update(time: number, delta: number): void {
+    this.frameParticlesEmitted = 0;
+
     if (this.inputManager.consumeMutePressed()) {
       const muted = audioManager.toggleMute();
       uiManager.setMuted(muted);

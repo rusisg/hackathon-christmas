@@ -1,6 +1,7 @@
 /**
  * Procedural Web Audio API synthesizer for bouncy 16-bit Toybox SFX
  * + lightweight Tchaikovsky-inspired Nutcracker March chiptune loop.
+ * Enforces per-sound polyphony cooldowns (65ms+) so crowd hits never spike CPU/audio.
  */
 export class AudioManager {
   private ctx: AudioContext | null = null;
@@ -9,10 +10,7 @@ export class AudioManager {
   private bgmIntervalId: number | null = null;
   private bgmStep = 0;
 
-  private lastIceSoundAt = 0;
-  private lastEnemyHitAt = 0;
-  private lastGemSoundAt = 0;
-  private lastMeltSoundAt = 0;
+  private readonly lastPlayedAt = new Map<string, number>();
 
   // Cheerful 16-bit Nutcracker March inspired 32-step eighth-note loop (Hz, 0 = rest)
   private readonly leadNotes: readonly number[] = [
@@ -52,6 +50,15 @@ export class AudioManager {
       void this.ctx.resume();
     }
     return this.ctx;
+  }
+
+  private canPlay(key: string, cooldownMs = 65): boolean {
+    if (this.muted) return false;
+    const now = performance.now();
+    const prev = this.lastPlayedAt.get(key) ?? -Infinity;
+    if (now - prev < cooldownMs) return false;
+    this.lastPlayedAt.set(key, now);
+    return true;
   }
 
   public setMuted(muted: boolean): void {
@@ -149,20 +156,20 @@ export class AudioManager {
 
   /** Crisp icy shimmer when entering a cyan ice patch */
   public playIceWhoosh(): void {
-    const nowMs = performance.now();
-    if (nowMs - this.lastIceSoundAt < 280) return;
-    this.lastIceSoundAt = nowMs;
+    if (!this.canPlay('ice_whoosh', 280)) return;
     this.playTone('triangle', 520, 1040, 0.15, 0.055);
   }
 
   /** Icy crystalline ring for Turbo Ski-Blades shockwave */
   public playFrostShockwave(): void {
+    if (!this.canPlay('frost_shockwave', 65)) return;
     this.playTone('triangle', 880, 1480, 0.18, 0.055);
     this.playTone('sine', 1320, 660, 0.2, 0.04, 0.03);
   }
 
   /** Sweeping steppe blizzard + gold chime for Karaganda Buran */
   public playBuranBlizzard(): void {
+    if (!this.canPlay('buran_blizzard', 65)) return;
     this.playTone('sawtooth', 420, 960, 0.24, 0.055, 0);
     this.playTone('triangle', 784, 1568, 0.26, 0.06, 0.05);
     this.playTone('sine', 1174.66, 1174.66, 0.22, 0.05, 0.12);
@@ -178,36 +185,32 @@ export class AudioManager {
 
   /** Chunky low snow-thump when slamming down the Snow Barricade */
   public playWallBuild(): void {
+    if (!this.canPlay('wall_build', 65)) return;
     this.playTone('square', 175, 72, 0.09, 0.065);
   }
 
   /** Punchy crunch + forward whoosh when punching the Snow-Ram */
   public playWallPunch(): void {
+    if (!this.canPlay('wall_punch', 65)) return;
     this.playTone('sawtooth', 290, 95, 0.14, 0.08);
     this.playTone('triangle', 480, 920, 0.16, 0.05, 0.02);
   }
 
   /** Crisp retro pop when snowball or Snow-Ram strikes an enemy */
   public playEnemyHit(): void {
-    const nowMs = performance.now();
-    if (nowMs - this.lastEnemyHitAt < 45) return;
-    this.lastEnemyHitAt = nowMs;
+    if (!this.canPlay('enemy_hit', 65)) return;
     this.playTone('square', 340, 150, 0.065, 0.04);
   }
 
   /** Short steam hiss when Snow-Ram hits a Heat Zone */
   public playMeltSizzle(): void {
-    const nowMs = performance.now();
-    if (nowMs - this.lastMeltSoundAt < 120) return;
-    this.lastMeltSoundAt = nowMs;
+    if (!this.canPlay('melt_sizzle', 120)) return;
     this.playTone('sawtooth', 920, 320, 0.13, 0.035);
   }
 
   /** Bright ascending blip on XP Gem pickup */
   public playGemPickup(): void {
-    const nowMs = performance.now();
-    if (nowMs - this.lastGemSoundAt < 55) return;
-    this.lastGemSoundAt = nowMs;
+    if (!this.canPlay('gem_pickup', 65)) return;
     this.playTone('triangle', 740, 1180, 0.075, 0.045);
   }
 
@@ -221,6 +224,7 @@ export class AudioManager {
 
   /** Low retro thud when Nutcracker takes damage */
   public playPlayerHit(): void {
+    if (!this.canPlay('player_hit', 65)) return;
     this.playTone('sawtooth', 160, 65, 0.18, 0.09);
   }
 

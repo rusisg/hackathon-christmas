@@ -84,6 +84,7 @@ export class SnowGrid {
   public readonly heatZones: HeatZoneDef[] = [];
   private readonly tempHeatZones: TempHeatZone[] = [];
   private readonly meltPuddles: MeltPuddle[] = [];
+  private readonly iceRefreezeEmitter: Phaser.GameObjects.Particles.ParticleEmitter;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
@@ -93,6 +94,15 @@ export class SnowGrid {
     this.tileData = Array.from({ length: this.rows }, () =>
       new Array<number>(this.cols).fill(TILE_SNOW_A)
     );
+
+    this.iceRefreezeEmitter = scene.add
+      .particles(0, 0, 'px_ice', {
+        speed: { min: 14, max: 42 },
+        alpha: { start: 1, end: 0 },
+        lifespan: 300,
+        emitting: false,
+      })
+      .setDepth(8);
 
     this.populateZones();
     this.buildAutoTiledMap();
@@ -522,16 +532,7 @@ export class SnowGrid {
       puddle.remaining -= dt;
       if (puddle.remaining <= 0) {
         this.carveIceCircle(puddle.x, puddle.y, puddle.radius);
-        const burst = this.scene.add
-          .particles(puddle.x, puddle.y, 'px_ice', {
-            speed: { min: 14, max: 42 },
-            alpha: { start: 1, end: 0 },
-            lifespan: 300,
-            emitting: false,
-          })
-          .setDepth(8);
-        burst.explode(10, puddle.x, puddle.y);
-        this.scene.time.delayedCall(340, () => burst.destroy());
+        this.iceRefreezeEmitter.explode(8, puddle.x, puddle.y);
 
         puddle.sprite.destroy();
         puddle.steamEmitter.destroy();
@@ -541,6 +542,8 @@ export class SnowGrid {
   }
 
   public destroy(): void {
+    this.iceRefreezeEmitter.destroy();
+
     for (const hz of this.tempHeatZones) {
       hz.glowSprite.destroy();
       hz.emberEmitter.destroy();
@@ -555,29 +558,57 @@ export class SnowGrid {
   }
 
   /**
-   * Live tilemap ice carving for Milestone 2 Snow-Wall launches & refreezing puddles.
+   * Live tilemap ice carving for Snow-Wall launches & refreezing puddles.
+   * Skips tiles that are already ICE or HEAT and only refreshes dirty tiles.
    */
   public carveIceCircle(x: number, y: number, radiusPx: number): void {
     const centerCol = Math.floor(x / TILE_SIZE);
     const centerRow = Math.floor(y / TILE_SIZE);
     const radiusTiles = Math.max(1, Math.round(radiusPx / TILE_SIZE));
+    const maxSq = radiusTiles * radiusTiles + 1;
 
-    this.stampSteppedDisc(centerCol, centerRow, radiusTiles, CELL_ICE);
+    let anyChanged = false;
+    let dirtyMinC = this.cols;
+    let dirtyMaxC = -1;
+    let dirtyMinR = this.rows;
+    let dirtyMaxR = -1;
 
-    if (!this.groundLayer) return;
+    for (let dr = -radiusTiles; dr <= radiusTiles; dr++) {
+      for (let dc = -radiusTiles; dc <= radiusTiles; dc++) {
+        if (dc * dc + dr * dr > maxSq) continue;
+        const c = centerCol + dc;
+        const r = centerRow + dr;
+        if (!this.inPlayableGrid(c, r)) continue;
 
-    const minC = Math.max(0, centerCol - radiusTiles - 1);
-    const maxC = Math.min(this.cols - 1, centerCol + radiusTiles + 1);
-    const minR = Math.max(0, centerRow - radiusTiles - 1);
-    const maxR = Math.min(this.rows - 1, centerRow + radiusTiles + 1);
+        const idx = r * this.cols + c;
+        const current = this.cells[idx];
+        // Never overwrite permanent heat or re-carve existing ice
+        if (current === CELL_ICE || current === CELL_HEAT) continue;
+
+        this.cells[idx] = CELL_ICE;
+        anyChanged = true;
+        if (c < dirtyMinC) dirtyMinC = c;
+        if (c > dirtyMaxC) dirtyMaxC = c;
+        if (r < dirtyMinR) dirtyMinR = r;
+        if (r > dirtyMaxR) dirtyMaxR = r;
+      }
+    }
+
+    if (!anyChanged || !this.groundLayer) return;
+
+    const minC = Math.max(0, dirtyMinC - 1);
+    const maxC = Math.min(this.cols - 1, dirtyMaxC + 1);
+    const minR = Math.max(0, dirtyMinR - 1);
+    const maxR = Math.min(this.rows - 1, dirtyMaxR + 1);
 
     for (let r = minR; r <= maxR; r++) {
       for (let c = minC; c <= maxC; c++) {
-        // Never overwrite permanent fire-brazier heat tiles with ice
         if (this.cells[r * this.cols + c] === CELL_HEAT) continue;
         const tileId = this.pickTileForCell(c, r);
-        this.tileData[r][c] = tileId;
-        this.groundLayer.putTileAt(tileId, c, r);
+        if (this.tileData[r][c] !== tileId) {
+          this.tileData[r][c] = tileId;
+          this.groundLayer.putTileAt(tileId, c, r);
+        }
       }
     }
   }
