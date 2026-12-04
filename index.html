@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>Nutcracker: Snowstorm Survivors</title>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background-color: #1e1b2e;
+        font-family: 'Trebuchet MS', 'Avenir Next Rounded', 'Arial Rounded MT Bold',
+          system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      }
+
+      #app {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      #game-container {
+        width: 100%;
+        height: 100%;
+      }
+
+      #game-container canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      /* Figma-friendly HTML/CSS UI Overlay */
+      #ui-overlay {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 16px 20px;
+        z-index: 10;
+      }
+
+      .hud-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .toybox-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        background: #ffffff;
+        color: #1e1b2e;
+        border: 3px solid #1e1b2e;
+        border-radius: 999px;
+        padding: 8px 16px;
+        font-weight: 800;
+        font-size: 14px;
+        letter-spacing: 0.03em;
+        box-shadow: 0 4px 0 #1e1b2e;
+        transition: transform 0.14s cubic-bezier(0.22, 1.4, 0.36, 1),
+          background-color 0.16s ease;
+      }
+
+      .title-pill {
+        background: #ff2e54;
+        color: #ffffff;
+        text-shadow: 0 2px 0 #1e1b2e;
+      }
+
+      .title-dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #ffd166;
+        border: 2px solid #1e1b2e;
+        flex-shrink: 0;
+      }
+
+      .terrain-pill {
+        min-width: 195px;
+        justify-content: center;
+      }
+
+      .terrain-swatch {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        border: 2px solid #1e1b2e;
+        background: #eaf6ff;
+        flex-shrink: 0;
+        transition: background-color 0.15s ease, transform 0.15s ease;
+      }
+
+      .terrain-pill[data-zone='ice'] {
+        background: #38e8ff;
+        color: #1e1b2e;
+        transform: scale(1.06);
+      }
+
+      .terrain-pill[data-zone='deep_snow'] {
+        background: #cbe4ff;
+        color: #1e1b2e;
+      }
+
+      .terrain-pill[data-zone='heat'] {
+        background: #ff9f1c;
+        color: #1e1b2e;
+        transform: scale(1.05);
+      }
+
+      .hud-bottom {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .controls-bar {
+        display: inline-flex;
+        align-items: center;
+        gap: 14px;
+        background: rgba(255, 255, 255, 0.94);
+        border: 3px solid #1e1b2e;
+        border-radius: 16px;
+        padding: 8px 14px;
+        box-shadow: 0 4px 0 #1e1b2e;
+        color: #1e1b2e;
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      .control-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .kbd {
+        display: inline-block;
+        background: #ffd166;
+        color: #1e1b2e;
+        border: 2px solid #1e1b2e;
+        border-radius: 7px;
+        padding: 2px 7px;
+        font-size: 12px;
+        font-weight: 900;
+        box-shadow: 0 2px 0 #1e1b2e;
+      }
+
+      .restart-toast {
+        position: absolute;
+        top: 72px;
+        left: 50%;
+        transform: translateX(-50%) scale(0.85);
+        background: #ffd166;
+        color: #1e1b2e;
+        border: 3px solid #1e1b2e;
+        border-radius: 999px;
+        padding: 7px 18px;
+        font-weight: 900;
+        font-size: 14px;
+        letter-spacing: 0.04em;
+        box-shadow: 0 4px 0 #1e1b2e;
+        opacity: 0;
+        transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.22, 1.4, 0.36, 1);
+      }
+
+      .restart-toast.visible {
+        opacity: 1;
+        transform: translateX(-50%) scale(1);
+      }
+
+      @media (max-width: 640px) {
+        #ui-overlay {
+          padding: 10px 12px;
+        }
+        .toybox-badge {
+          font-size: 12px;
+          padding: 6px 12px;
+        }
+        .controls-bar {
+          font-size: 11px;
+          gap: 8px;
+          padding: 6px 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div id="game-container"></div>
+      <div id="ui-overlay">
+        <div class="hud-top">
+          <div class="toybox-badge title-pill">
+            <span class="title-dot"></span>
+            <span id="hud-title">NUTCRACKER: SNOWSTORM SURVIVORS</span>
+          </div>
+          <div class="toybox-badge terrain-pill" id="hud-terrain" data-zone="snow">
+            <span class="terrain-swatch" id="hud-terrain-swatch"></span>
+            <span id="hud-terrain-label">CRISP SNOW</span>
+          </div>
+        </div>
+
+        <div class="restart-toast" id="hud-restart-toast">ARENA RESET!</div>
+
+        <div class="hud-bottom">
+          <div class="controls-bar">
+            <span class="control-item">
+              <span class="kbd">WASD</span>
+              <span class="kbd">ARROWS</span>
+              <span id="hud-move-hint">Move &amp; Ski-Drift</span>
+            </span>
+            <span class="control-item">
+              <span class="kbd">R</span>
+              <span id="hud-restart-hint">Instant Restart</span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
